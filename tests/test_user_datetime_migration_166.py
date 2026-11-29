@@ -7,10 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.dialects import mysql
-
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from sqlalchemy.dialects import mysql
 
 pytestmark = pytest.mark.unit
 
