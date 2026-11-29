@@ -1,0 +1,23 @@
+# ===========================================
+# 微博舆情分析系统 - CI 精简测试与门禁依赖
+# ===========================================
+# 仅包含 backend-fast 与 integration job 实际调用的依赖：
+# - scikit-learn（src/model/* 直接导入；与 requirements-ml.txt 版本约束一致）
+# - ruff / pytest* / alembic（CI 代码检查、测试、覆盖率与迁移验证）
+#
+# 不包含：
+# - torch / transformers / onnxruntime / optimum / sentencepiece / huggingface_hub
+#   （仅在本地存在 ONNX 模型时由 BertBackend 惰性导入；其安装与 CVE 审计仍在
+#   security-scan.yml 中由 requirements-ml.txt 完整覆盖）
+# - black / isort / flake8 / pylint / mypy / bandit / pre-commit / ipython / ipdb / sphinx
+#   （本地开发与文档工具，CI backend-fast / integration 不执行）
+# ===========================================
+
+scikit-learn~=1.6.1
+
+ruff>=0.2.0
+pytest>=8.0.0
+pytest-cov>=4.1.0
+pytest-mock>=3.12.0
+pytest-asyncio>=0.23.0
+alembic>=1.13.0
