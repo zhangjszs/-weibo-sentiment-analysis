@@ -17,14 +17,17 @@ vi.mock('@/router', () => ({
   default: { currentRoute: routeState, replace: replaceMock, push: pushMock },
 }))
 
-vi.mock('@/api/auth', () => ({
-  login: vi.fn(),
-  register: vi.fn(),
-  logout: vi.fn(),
-  checkSession: vi.fn(),
-  extendSession: vi.fn(),
-  getUserInfo: vi.fn(),
-}))
+vi.mock('@/api/auth', async (importOriginal) => {
+  await importOriginal()
+  return {
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    checkSession: vi.fn(),
+    extendSession: vi.fn(),
+    getUserInfo: vi.fn(),
+  }
+})
 
 import { checkSession, extendSession, getUserInfo, logout } from '@/api/auth'
 import { useTabsStore } from '@/stores/tabs'
