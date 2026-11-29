@@ -667,3 +667,19 @@ def test_keyword_alert_not_delivered_to_anonymous(
     assert ws_service.send_alert({"title": "test"}, keyword="AI") is True
     assert any(event["name"] == "message" for event in authed_client.get_received())
     assert anonymous.get_received() == []
+
+
+def test_notification_dispatch_offline_is_failure(ws_service, monkeypatch):
+    from services import websocket_service as websocket_module
+    from services.notifications.channels import ChannelMixin
+
+    monkeypatch.setattr(websocket_module, "websocket_service", ws_service)
+    message = SimpleNamespace(
+        recipient=SimpleNamespace(user_id="offline"),
+        subject="Private notice",
+        content="Test notification",
+        level=SimpleNamespace(value="info"),
+    )
+    success, reason = ChannelMixin()._send_websocket(message)
+    assert success is False
+    assert reason
