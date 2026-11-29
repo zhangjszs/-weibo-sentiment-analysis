@@ -80,7 +80,34 @@ docker compose down
 
 ### 已有 Compose 数据卷升级
 
-MySQL 镜像只在首次初始化空卷时应用环境变量。保留数据卷的升级要先备份，在现有 MySQL 实例内轮换 root 密码，创建或更新 `MYSQL_USER` 对应的应用账号，并只授予该业务库权限。将对应的新值填入 `.env` 后再切换 Compose。旧版初始化脚本曾写入演示账户。上线前审计这些身份，禁用或更换曾使用公开凭据的账户密码，并仅保留可信管理员。已签发的旧格式 JWT 升级后会失效。
+MySQL 镜像只在首次初始化空卷时应用环境变量，存量卷不会自动创建新应用账号。**必须在新版 `docker compose up` 之前完成账号迁移**，否则 MySQL 应用账号健康检查将失败，业务服务无法启动。
+
+1. 先备份旧卷和配置，并确认备份可恢复。在维护窗口停止业务写入，保留原 MySQL 容器运行。不要执行 `docker compose down -v`。
+2. 基于新版配置准备受保护的 `.env.upgrade`（不要提交到 Git），配置全部必填变量。目标 `MYSQL_USER`、`MYSQL_DATABASE` 和 `MYSQL_PASSWORD` 必须与新版 Compose 一致；使用独立的专用应用账号，确认既有同名账号的归属。以下命令在新版 Compose 文件所在目录、与旧实例相同的 Compose project 中执行，且不能用另一套 shell 环境变量覆盖目标配置。
+3. 执行专用迁移脚本。脚本读取目标 Compose 的实际解析值、交互提示当前 root 密码，通过现存容器的本地 Unix socket 登录；只创建/更新目标应用账号并验证与 healthcheck 一致的 TCP 登录。不打印密码、解析后的配置或 SQL 错误原文。不执行 schema 迁移或启动服务。
+
+   ```bash
+   python scripts/migrate_compose_mysql_account.py --env-file .env.upgrade --apply
+   ```
+
+   脚本使用等价的幂等 SQL（下列为默认库名与用户名示意，密码占位符必须由目标配置替换；优先运行脚本，不要直接执行占位符）：
+
+   ```sql
+   CREATE USER IF NOT EXISTS 'weibo'@'%' IDENTIFIED BY '<MYSQL_PASSWORD>';
+   ALTER USER 'weibo'@'%' IDENTIFIED BY '<MYSQL_PASSWORD>';
+   GRANT ALL PRIVILEGES ON `wb`.* TO 'weibo'@'%';
+   ```
+
+   若账号存在其他 Host、角色、全局或其他库权限，脚本拒绝修改，不自动撤销权限。为避免 MySQL GRANT 通配符扩权，脚本仅接受纯字母数字库名（如默认 `wb`）；其他库名需 DBA 单独审计。若实例不可达或任一步失败，停止升级并核查，不能继续启动；MySQL 账号 DDL 可能部分提交，应在人工确认后重试。
+4. 在同一维护窗口独立轮换 root 密码，令实际 `root@localhost` 的密码与目标 `MYSQL_ROOT_PASSWORD` 一致。新版设置 `MYSQL_ROOT_HOST: localhost`，且不暴露数据库宿主机端口，所以必须通过 `docker compose exec` 在容器内连接，不从宿主机远程连接 root。该环境变量不会删除存量卷中旧的远程 root 账号，必须另行审计。交互式操作时禁用客户端历史，先核对 `CURRENT_USER()`，再按 DBA 流程轮换并重新登录验证：
+
+   ```bash
+   docker compose --env-file .env.upgrade exec mysql sh -c 'export MYSQL_HISTFILE=/dev/null; exec mysql --protocol=socket -uroot -p'
+   ```
+
+5. 账号迁移与 root 轮换验证通过后，才允许使用同一目标配置启动新版 Compose。数据库结构迁移必须遵循数据库指南并另获授权；不直接重放旧初始化 SQL。
+
+旧版初始化脚本曾写入演示账户。上线前审计这些身份，禁用或更换曾使用公开凭据的账户密码，并仅保留可信管理员。已签发的旧格式 JWT 升级后会失效。
 
 ## 🔧 环境要求
 
