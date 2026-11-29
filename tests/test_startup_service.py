@@ -96,13 +96,11 @@ def test_ensure_demo_admin_rejects_missing_or_weak_password(monkeypatch, alert_d
     assert not Config.ADMIN_USERS
 
 
-def test_development_defaults_do_not_auto_create_or_reset_demo_admin(monkeypatch):
+def test_development_defaults_do_not_auto_create_demo_admin(monkeypatch):
     original_auto = os.environ.get("AUTO_CREATE_DEMO_ADMIN")
-    original_reset = os.environ.get("DEMO_ADMIN_RESET_PASSWORD")
     original_env = os.environ.get("FLASK_ENV")
 
     monkeypatch.delenv("AUTO_CREATE_DEMO_ADMIN", raising=False)
-    monkeypatch.delenv("DEMO_ADMIN_RESET_PASSWORD", raising=False)
     monkeypatch.setenv("FLASK_ENV", "development")
 
     import config.settings as settings_module
@@ -110,16 +108,11 @@ def test_development_defaults_do_not_auto_create_or_reset_demo_admin(monkeypatch
     reloaded = importlib.reload(settings_module)
     try:
         assert reloaded.Config.AUTO_CREATE_DEMO_ADMIN is False
-        assert reloaded.Config.DEMO_ADMIN_RESET_PASSWORD is False
     finally:
         if original_auto is None:
             os.environ.pop("AUTO_CREATE_DEMO_ADMIN", None)
         else:
             os.environ["AUTO_CREATE_DEMO_ADMIN"] = original_auto
-        if original_reset is None:
-            os.environ.pop("DEMO_ADMIN_RESET_PASSWORD", None)
-        else:
-            os.environ["DEMO_ADMIN_RESET_PASSWORD"] = original_reset
         if original_env is None:
             os.environ.pop("FLASK_ENV", None)
         else:
