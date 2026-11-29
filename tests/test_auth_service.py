@@ -275,7 +275,9 @@ class TestLogin:
         patched_collaborators["create_token"].assert_called_once_with(1, "operator")
 
 
-@pytest.mark.parametrize("username", ["operator", "Operator", "OPERATOR"])
+@pytest.mark.parametrize(
+    "username", ["operator", "Operator", "OPERATOR", " operator", "operator ", " operator "]
+)
 def test_public_registration_cannot_claim_an_allowlisted_name(
     mock_user_repo, patched_collaborators, patched_admin_users, username
 ):
