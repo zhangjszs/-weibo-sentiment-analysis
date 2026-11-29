@@ -65,3 +65,52 @@ def test_no_wildcard_database_grant(migration, monkeypatch):
     monkeypatch.setattr(migration, "run_checked", lambda *a, **k: json.dumps({"services": {"mysql": {"environment": env}}}))
     with pytest.raises(migration.MigrationError, match="业务库名"):
         migration.target_config(["docker", "compose"])
+
+
+def test_compose_script_and_docs_share_mysql_variables_and_defaults():
+    import re
+
+    repo_root = Path(__file__).resolve().parents[1]
+    compose = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
+    script = (repo_root / "scripts/migrate_compose_mysql_account.py").read_text(
+        encoding="utf-8"
+    )
+    docs = (repo_root / "docs/DEPLOYMENT.md").read_text(encoding="utf-8")
+
+    user_match = re.search(r"MYSQL_USER:\s*\$\{MYSQL_USER:-([^}]+)\}", compose)
+    db_match = re.search(r"MYSQL_DATABASE:\s*\$\{MYSQL_DATABASE:-([^}]+)\}", compose)
+    assert user_match is not None
+    assert db_match is not None
+    default_user = user_match.group(1)
+    default_db = db_match.group(1)
+
+    for var_name in ("MYSQL_USER", "MYSQL_DATABASE", "MYSQL_PASSWORD"):
+        assert var_name in compose
+        assert var_name in script
+        assert var_name in docs
+
+    assert "scripts/migrate_compose_mysql_account.py" in docs
+    assert f"'{default_user}'@'%'" in docs
+    assert f"`{default_db}`.*" in docs
+    assert "MYSQL_ROOT_HOST: localhost" in docs
+
+
+def test_main_returns_nonzero_with_clear_error_when_docker_unavailable(
+    migration, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        migration.sys,
+        "argv",
+        ["migrate_compose_mysql_account.py", "--apply"],
+    )
+    monkeypatch.setattr(migration.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(migration.getpass, "getpass", lambda _prompt="": "old-root")
+    monkeypatch.setattr(
+        migration.subprocess,
+        "run",
+        Mock(side_effect=FileNotFoundError("docker")),
+    )
+    exit_code = migration.main()
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Docker Compose 不可用或超时" in captured.err
