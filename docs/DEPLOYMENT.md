@@ -66,10 +66,18 @@ python run.py  # 后端
 
 启动前把 `.env.example` 复制为 `.env`，为 `SECRET_KEY`、`JWT_SECRET_KEY`、`SPIDER_SERVICE_TOKEN` 、`NLP_SERVICE_TOKEN`、`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD` 和 `REDIS_PASSWORD` 分别生成随机值。每项可单独运行 `python -c "import secrets; print(secrets.token_hex(32))"`。两把签名密钥必须不同。更换旧 JWT 密钥后，用户需重新登录。
 
-启动：
+首次空卷启动（Docker Compose v2，支持 `--wait`）：
+
+逐条执行下列命令；任何一步失败立即停止，不启动后续业务服务。旧初始化 SQL 仅提供兼容基础表，不能替代迁移链。
+
 ```bash
+docker compose up -d --wait mysql redis
+docker compose build web
+docker compose run --rm --no-deps web alembic upgrade head
 docker compose up -d --build
 ```
+
+迁移命令使用 web 服务的同一数据库配置，不启动 Gunicorn 或 Celery。使用 `docker compose run --rm --no-deps web alembic current` 与 `docker compose run --rm --no-deps web alembic heads` 对照版本，并按照[数据库验收](database/README.md#验收)检查字段与索引。已有卷必须先备份和确认迁移窗口，本节不授权在生产执行 DDL。
 
 停止：
 ```bash
