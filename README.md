@@ -548,12 +548,8 @@ cd frontend && npm ci && npm run build   # 产物在 frontend/dist
 
 ## 贡献与许可
 
-贡献流程、分支约定与提交规范见 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)。简要步骤：
+常规改动完成适用验证与自审后，在授权和分支规则允许时直接推送 `main`。需要独立审查、分支规则要求 PR 或无写权限时，按[贡献指南](docs/CONTRIBUTING.md)提交 PR。
 
-1. Fork 仓库并创建功能分支
-2. 本地跑通对应层的质量门禁（见[开发与测试](#开发与测试)）
-3. 提交 Pull Request，说明动机、影响范围与验证方式
-
-问题与建议请提交 [Issue](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues)。
+需要持续跟踪的问题或建议请使用 [GitHub Issues](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues)。
 
 本项目基于 [MIT License](LICENSE.md) 开源。

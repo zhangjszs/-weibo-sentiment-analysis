@@ -1,5 +1,7 @@
 # HANDOFF
 
+> 2026-11-23 交接快照。接续时先核实实时 Issue 和最新主干，当前交接规则见 [AGENTS.md](../AGENTS.md)。
+
 ## 本轮概要
 
 按 Planner 顺序恢复 #147，再执行 #150、#151。三个交付各有独立任务 PR 与执行报告，Issue 状态见 `TASKS.md`。#146 入轮时已由 Planner 验收关闭。[昨日日报完整版本](https://github.com/zhangjszs/-weibo-sentiment-analysis/blob/c9e9e8dc39eb9246606f7da3c47b59e3bb72a324/.agent/DIARY/2026-11-22.md)
