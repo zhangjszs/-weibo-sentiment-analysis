@@ -43,6 +43,14 @@
 - Frontend: ESLint + Prettier + Vitest.
 - Pre-commit hooks are defined in `.pre-commit-config.yaml`; install with `pre-commit install`.
 
+## Commit, push and collaboration
+
+- Keep commits logically complete and independently reviewable; pair implementation with its regression tests where practical. Do not mix unrelated issues or split mechanically by file or line count.
+- Complete the applicable backend/frontend/service gates, formatting and self-review before a consolidated push. Push earlier only for necessary remote validation, blockers or handoff, with the reason recorded; never skip tests to save CI minutes.
+- Prefer one issue per independent PR; consolidate related fixes from one review round and update the existing PR.
+- Post issue/PR comments for task claims, material decisions, blockers, delivery evidence (SHA, PR, tests, residual risk), and consolidated review conclusions only. Preserve required handoff, audit and negative-test evidence; avoid repeated progress comments.
+- Prefer squash merge where consistent with existing policy; retain independently useful rollback/audit/release history. Do not merge, close issues or rewrite shared branches without authorization. Security, data integrity and validation take priority over reducing commits.
+
 ## Agent skills
 
 ### Issue tracker
