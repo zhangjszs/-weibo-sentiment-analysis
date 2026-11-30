@@ -4,6 +4,9 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/frontend"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -23,6 +26,9 @@ updates:
           - "patch"
   - package-ecosystem: "pip"
     directory: "/requirements"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -42,6 +48,9 @@ updates:
           - "patch"
   - package-ecosystem: "pip"
     directory: "/nlp_service"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -61,6 +70,9 @@ updates:
           - "patch"
   - package-ecosystem: "pip"
     directory: "/spider_service"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -80,6 +92,9 @@ updates:
           - "patch"
   - package-ecosystem: "cargo"
     directory: "/rust/weibo_core"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -99,6 +114,9 @@ updates:
           - "patch"
   - package-ecosystem: "docker"
     directory: "/"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -118,6 +136,9 @@ updates:
           - "patch"
   - package-ecosystem: "docker"
     directory: "/frontend"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -137,6 +158,9 @@ updates:
           - "patch"
   - package-ecosystem: "docker"
     directory: "/nlp_service"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -156,6 +180,9 @@ updates:
           - "patch"
   - package-ecosystem: "docker"
     directory: "/spider_service"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -175,6 +202,9 @@ updates:
           - "patch"
   - package-ecosystem: "github-actions"
     directory: "/"
+    # Version updates only: allow time for compromised releases to be withdrawn.
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
