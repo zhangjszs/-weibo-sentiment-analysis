@@ -44,7 +44,7 @@ prometheus-client==0.26.0
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp==1.45.2
-opentelemetry-instrumentation-flask==0.66b1
+opentelemetry-instrumentation-flask==0.66b2
 flask-cors>=4.0.0
 gunicorn==22.0.0
 gevent==23.9.1
