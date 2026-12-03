@@ -107,7 +107,8 @@ MySQL 镜像只在首次初始化空卷时应用环境变量，存量卷不会�
    docker compose --env-file .env.upgrade exec mysql sh -c 'export MYSQL_HISTFILE=/dev/null; exec mysql --protocol=socket -uroot -p'
    ```
 
-5. 账号迁移与 root 轮换验证通过后，才允许使用同一目标配置启动新版 Compose。数据库结构迁移必须遵循数据库指南并另获授权；不直接重放旧初始化 SQL。
+5. 在用于启动的同一份配置中显式设置 `ADMIN_USERS`，填写信任且确实存在于旧库中的用户名，拼写和大小写与数据库一致。生产及 staging 缺少该配置时会拒绝启动。此前使用外部反代或其他宿主机服务直连旧端口的，先复核网络拓扑：新版只把 Web 绑定在本机回环地址，MySQL、Redis 与辅助服务留在容器网络，不应通过对公网重新暴露这些端口来绕过。
+6. 账号迁移、root 轮换、管理员和网络配置验证通过后，才允许使用同一目标配置启动新版 Compose。数据库结构迁移必须遵循数据库指南并另获授权；不直接重放旧初始化 SQL。空卷不含预置管理员，按本指南使用 `scripts/create_admin.py` 显式创建，而不是启用默认演示账户。
 
 旧版初始化脚本曾写入演示账户。上线前审计这些身份，禁用或更换曾使用公开凭据的账户密码，并仅保留可信管理员。已签发的旧格式 JWT 升级后会失效。
 
@@ -196,6 +197,8 @@ DB_NAME=wb
 SECRET_KEY=
 JWT_SECRET_KEY=
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+# production / staging 必须填写可信管理员用户名，大小写与数据库记录一致
+ADMIN_USERS=
 ```
 
 安全建议：
