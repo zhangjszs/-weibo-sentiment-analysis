@@ -87,16 +87,16 @@ jobs:
           uv venv .venv-bandit
           uv pip install --python .venv-bandit/bin/python bandit
           .venv-bandit/bin/bandit -c .bandit -r src/ -f json -o bandit-report.json || true
-          python3 -c '
+          python3 - <<'PY'
           import json
           data = json.load(open("bandit-report.json", encoding="utf-8"))
           t = data.get("metrics", {}).get("_totals", {})
           print(
-              f"Bandit summary: HIGH={t.get(\"SEVERITY.HIGH\", 0)} "
-              f"MEDIUM={t.get(\"SEVERITY.MEDIUM\", 0)} "
-              f"LOW={t.get(\"SEVERITY.LOW\", 0)}"
+              f"Bandit summary: HIGH={t.get('SEVERITY.HIGH', 0)} "
+              f"MEDIUM={t.get('SEVERITY.MEDIUM', 0)} "
+              f"LOW={t.get('SEVERITY.LOW', 0)}"
           )
-          '
+          PY
           .venv-bandit/bin/bandit -c .bandit -r src/ -lll
 
       # 仅在依赖变更或定时/手动全量触发时安装完整运行依赖并运行 pip-audit。
@@ -113,7 +113,7 @@ jobs:
             pip-audit
           uv pip list --python .venv-audit/bin/python | grep -Ei "^(torch|nvidia-)" || true
           .venv-audit/bin/pip-audit --format json --output pip-audit-report.json || true
-          python3 -c '
+          python3 - <<'PY'
           import json
           data = json.load(open("pip-audit-report.json", encoding="utf-8"))
           deps = [d for d in data.get("dependencies", []) if d.get("vulns")]
@@ -121,9 +121,9 @@ jobs:
           print(f"pip-audit: {total} known vulnerabilities across {len(deps)} packages")
           for d in deps:
               ids = ", ".join(v["id"] for v in d["vulns"][:5])
-              more = f" (+{len(d[\"vulns\"]) - 5})" if len(d["vulns"]) > 5 else ""
-              print(f"  - {d[\"name\"]}=={d[\"version\"]}: {ids}{more}")
-          '
+              more = f" (+{len(d['vulns']) - 5})" if len(d["vulns"]) > 5 else ""
+              print(f"  - {d['name']}=={d['version']}: {ids}{more}")
+          PY
 
       - name: Upload security reports
         uses: actions/upload-artifact@v7
