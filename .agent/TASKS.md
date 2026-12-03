@@ -1,44 +1,48 @@
-# TASKS — GitHub Issue 本地镜像
+# TASKS — GitHub Issue 历史快照
 
-> 2026-11-22 同日续接，按 GitHub open Issues 整体重建；未降级。变更状态先操作 Issue，再同步本文件。没有生命周期标签的记录不可领取。
+> 2026-11-28 的 Issue 状态和验收证据。领取与验收时查询实时 GitHub Issue，见 [Issue 约定](../docs/agents/issue-tracker.md)。
 
-## 今日队列（按建议顺序）
+## 今日队列（3 项 `ready`）
 
-| 顺序 | Issue | 优先级 | 状态 | 交付范围与验收入口 |
-|---|---|---|---|---|
-| 1 | [#146](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/146) | P1 | `ready` | 五个传递依赖的同范围锁更新；独立分支 `agent/issue-146-transitive-lock-audit`。仅依赖已 `done` 的 #144；逐项复核版本树、审计及现有前端门禁。 |
-| 2 | [#147](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/147) | P3 | `ready` | V8 合并确定性与正确性验证；独立分支 `agent/issue-147-v8-coverage-merge-study`。无未完成前置；同一批原始输入排列回放，核对 `addTab` 与 Vue 映射，仅追加 TEST_PERF §7.5。 |
+| 顺序 | Issue | 标题 | 优先级 | 状态 | 依赖与验收入口 |
+|---|---|---|---|---|---|
+| 1 | [#156](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/156) | 锁定六个会话 API 包装的真实请求与响应契约 | P3 | `ready` | #145、#150 已 `done`。仅新增 `frontend/tests/auth-api-contract.test.js`，真实导出 + 公共 Axios 实例 + 固定 adapter。分支 `agent/issue-156-auth-api-contract`。 |
+| 2 | [#143](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/143) | 消除测试侧模块替换造成的 auth 域覆盖集合不确定性 | P3 | `ready` | 无硬前置。仅测试侧改动，不动生产代码、mock 可观察行为、覆盖配置与阈值。分支 `agent/issue-143-auth-coverage-isolation`。 |
+| 3 | [#157](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/157) | 迁移公共请求实例至 TypeScript 并在入口装配导航 | P2 | `ready` | #145、#150、#151 已 `done`。生产 8 TS / 0 JS 或 Vue、两条浏览器入口及 401 等价回归。分支 `agent/issue-157-request-typescript`。 |
 
-两项均有范围、非目标、可判定标准和可达输入；无产品选择、无红线、无相互前置。P0=0，P1=1。
+三项均给出范围、排除项、已完成前置及逐条可测标准；无产品取舍、无 §1.10 红线、无相互硬依赖。顺序为建议顺序：#156 先以新增文件立起"加载真实 auth 模块"的模式，#143 再应用到已存在用例，#157 最后动生产代码。开放 P0 = 0，P1 = 0。
 
-## 本轮验收（不在领取队列）
+## 本轮复验（11-23 已验收项，2026-11-28 独立复跑）
 
-| Issue | 结论 | 关键证据 |
-|---|---|---|
-| [#141](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/141#issuecomment-7074613252) | 通过，`done` / CLOSED | `9349e44`，29 项图标同序、转译 diff 0、覆盖 100→100；负例和日报已按恢复口径补证。 |
-| [#142](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/142#issuecomment-7074613243) | 通过，`done` / CLOSED | `ccac121` + `85e2845`；ESLint 重载 0 / 重复 1；锁 +97/−0，新锁项 5、复用 3，文档已纠正同区间不保证同版。 |
-| [#144](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/144#issuecomment-7074613225) | 通过，`done` / CLOSED | `b6661ad` 仅两条锁链；三项目标告警消失，前端 47/321 与体积预算通过；其余五项归 #146。 |
-| [#145](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/145#issuecomment-7074613322) | 通过，`done` / CLOSED | `b0737dd` 仅新增契约清单 §9；六接口、闭环与候选边界核对，7 TS / 0 JS 或 Vue；未授权实现。 |
-| [#143](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/143#issuecomment-7074612895) | 部分通过，保留 `blocked` | `d423f3b` 的取证与台账通过，未修复历史 auth 漂移；取得可重复的原始双漂移样本才恢复。#147 不替代本项验收。 |
+| Issue | 结论 | 关键证据 | 遗留 |
+|---|---|---|---|
+| [#146](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/146#issuecomment-7091137981) | 维持通过，`done` / CLOSED | 交付 `9deea56` 仅改 `frontend/package-lock.json`（16+/16−），恰 5 条记录、483 个 `node_modules/*` 条目前后相同、registry 主机计数不变、锁哈希 `28c721d7…` 复算一致。PR 头 `9deea56` 五项 CI 5/5 success。 | 合并提交 `5457ab2` 的 push 运行是 4 项 `cancelled` + 1 项 `success`（被 9 秒后合入的 #149 取代），报告与验收评论均未记录；`npm audit` 配对、`typecheck`、47/321 与体积数字只有叙述性证据——`security-scan` 是 Python-only，不跑 npm audit。 |
+| [#147](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/147#issuecomment-7104222957) | 维持通过，`done` / CLOSED | 仅 `docs/TEST_PERF.md`（+33 与 +156，0 删除），历史字节未变（blob `e4522cb6…` 至今未动）。6 排列 × 3 算法表、`addTab` 两处回退 L/R/T=0/0/1、`FNDA:19` 与 3+4+12 自洽。四个 SHA 五项 CI 全绿。 | 105 区间 / 45 区间逐项求和与 Vue `startOffset` 负对照**不可由仓库内任何探针复现**（依赖仓库外 `study.mjs`）；`scripts/check_documented_paths.py` **不扫描 `docs/TEST_PERF.md`**，路径门禁对新内容为空转。结论仅对 `1316e15` + 锁 `bab52592…` 成立，不具锁可移植性；未证明 auth 双漂移，未判定 A/B 哪个正确。 |
+| [#150](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/150#issuecomment-7104225273) | 维持通过，`done` / CLOSED | `9888bc6` 仅改 `frontend/tests/request-error-paths.test.js`（+118/−0），生产文件零改动。独立复跑：定向 1 文件 / 27 例、全量 47 文件 / 323 例、lint / format:check / typecheck / build / check:bundle 全 exit 0，体积字节数与报告一致。两个 SHA 五项 CI 全绿。 | 仅"423 个包"的 `npm ci` 计数随环境不可确认；不影响验收。 |
+| [#151](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/151#issuecomment-7104227740) | 维持通过，`done` / CLOSED | `5e3f799` 仅 `docs/FRONTEND_TS_MIGRATION.md`（+80/−0）。基线独立复现 `tsc --noEmit --listFiles` 为 7 TS / 0 JS / 0 Vue，D-043 纯净度成立；§9.4 接线点、两种 401 等价表、9 个链接目标全部核对存在。两个 SHA 五项 CI 全绿。 | 候选 8/0 门禁、TS2322/TS2739 实际诊断与 Chromium 冒烟是仓库外证据（Issue 自身范围如此）；`check_documented_paths.py` **不扫描 `docs/FRONTEND_TS_MIGRATION.md`**，故其 exit 0 对 §9.4 为空转，已改为逐个核对链接目标。 |
+
+四项均维持 11-23 的验收结论，不 reopen。上述遗留以 Issue 评论追加记录，不改写原验收。
 
 ## 未完成任务全表（11 个 Open Issues）
 
 | Issue | 标题 | 优先级 | 状态 | Milestone | 治理结论 |
 |---|---|---|---|---|---|
-| [#146](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/146) | 更新现有范围内的五个前端传递依赖锁项 | P1 | `ready` | — | 五个已发布目标版本均在现有父约束内；不改清单、业务、CI 或 Node。 |
-| [#147](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/147) | 验证 V8 覆盖合并的确定性方案，保留用例和映射语义 | P3 | `ready` | — | 仅对照现有工具链的候选算法，不提交工具补丁。 |
-| [#143](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/143) | 稳定 auth 域覆盖率并验证漂移机制（#138） | P3 | `blocked` | — | 历史双漂移原始样本缺失；不改 mock 凑读数。 |
-| [#138](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/138) | auth.js 与 Login.vue 覆盖率在同 HEAD 下跨运行波动 | P3 | 无生命周期标签 | — | D-044 已定级；历史现象档案，不与 #143 重复领取，不属于 M6/M7。 |
-| [#109](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/109) | 验证并修正现有 OTLP 链路的 metrics 接收与 Jaeger 展示 | P2 | `blocked` | M7 | 未发现 Docker/Podman 命令或默认 Docker socket，无已授权远端；console 不替代验收。 |
-| [#102](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/102) | CI ABI parity matrix + cross-impl fallback contract tests | P2 | `needs-info` | M7 | #98 未通过；跨版本矩阵未授权。 |
-| [#101](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/101) | Streaming summary via SSE（AI layer 切片2） | P3 | `needs-info` | M7 | D-019 A 冻结；产品入口、数据及成本未授权。 |
-| [#100](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/100) | Qdrant 语义搜索端点（AI layer 切片1） | P3 | `needs-info` | M7 | D-019 A 冻结；新增服务与成本未授权。 |
-| [#98](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/98) | Rust 第一切片迁移：deduplicator + normalize（criterion before/after） | P2 | `in-progress` | M7 | D-019 A 有意冻结，非疑似中断，不重置。 |
-| [#96](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/96) | Rust-Accelerated Core + Observable AI | P2 | `needs-info` | — | 冻结 Epic，不计 M7 分母。 |
-| [#59](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/59) | 产品功能迭代：需求收集与规划 | P2 | `needs-info` | — | 无具体产品需求，遵 D-012 A，不重复问。 |
+| [#157](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/157) | 迁移公共请求实例至 TypeScript 并在入口装配导航 | P2 | `ready` | [请求层迁移](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/4) | 已有候选、行为基线及可检查边界，生产 8/0。独立复验确认 §9.4 前置充分，可按 Issue 执行。 |
+| [#156](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/156) | 锁定六个会话 API 包装的真实请求与响应契约 | P3 | `ready` | [请求层迁移](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/4) | 现有页面及 store 测试 mock 整个 auth 模块，本项覆盖真实包装和公共实例。 |
+| [#143](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/143) | 稳定 auth 域覆盖率并验证漂移机制（#138） | P3 | `ready` | — | **本轮重新界定范围**：原标准依赖已不可获得的历史原始样本，现改为可执行的测试侧隔离修复（见 Issue 内 Planner 重新界定块）；原验收标准整体保留在 Issue 历史中。 |
+| [#138](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/138) | [auto-discovered] src/api/auth.js 与 src/views/auth/Login.vue 覆盖率在同 HEAD 下跨运行波动 | P3 | 无生命周期标签 | — | 现象与根因档案（Planner 单文件隔离实测已确认 mock 工厂替换机制）。不作为可领取任务，修复由 #143 承接。 |
+| [#109](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/109) | 验证并修正现有 OTLP 链路的 metrics 接收与 Jaeger 展示 | P2 | `blocked` | [M7](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/2) | 本机无 Docker/Podman 命令或默认 socket，无已授权远端；不以 console 替代。 |
+| [#102](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/102) | [M7-5][P2] CI ABI parity matrix + cross-impl fallback contract tests | P2 | `needs-info` | [M7](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/2) | #98 未通过；跨版本矩阵未获授权，D-019 A 冻结。 |
+| [#101](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/101) | [M7-4][P3] Streaming summary via SSE（AI layer 切片2） | P3 | `needs-info` | [M7](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/2) | 产品入口、数据与成本未授权，D-019 A 冻结。 |
+| [#100](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/100) | [M7-3][P3] Qdrant 语义搜索端点（AI layer 切片1） | P3 | `needs-info` | [M7](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/2) | 新增服务与长期成本未授权，D-019 A 冻结。 |
+| [#98](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/98) | [M7-1][P2] Rust 第一切片迁移：deduplicator + normalize（criterion before/after） | P2 | `in-progress` | [M7](https://github.com/zhangjszs/-weibo-sentiment-analysis/milestone/2) | D-019 A 有意冻结现场，不判中断、不重置。 |
+| [#96](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/96) | [M7] Rust-Accelerated Core + Observable AI（炫技重构主轴） | P2 | `needs-info` | — | D-019 A 冻结的扩展 Epic，不计 M7 分母。 |
+| [#59](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues/59) | [P2] 产品功能迭代：需求收集与规划 | P2 | `needs-info` | — | D-012 A 等具体产品需求，不重复询问。 |
 
-## 交接
+## 本轮治理与记录
 
-- 2026-11-21 日报缺失；Git、Issue 评论和 Executor `STATE` 无该日独立交付证据。验收依据是 11-22 日报中的恢复补记和实际执行，不把 10-27 实现或 11-22 交付回填到 11-21。
-- 入轮 Issue 与镜像的状态一致，但旧「今日队列」已无可领项；本轮按实时 Issue 重建。`STATE`/`HANDOFF` 仍是上轮执行时点快照，待 Executor 刷新，不由 Planner 改写。
-- 无缺优先级、未定级 `auto-discovered` 或已跨两个完成 Milestone 的低优先级任务。M6 10/10 成员关闭（成功信号 1/3）；M7 6/11 关闭且冻结。
+- **昨日日报缺失**：11-24 至 11-27 无 Executor 执行会话、无日报。主干最后一份日报是 11-22；11-22 晚间补记与 11-23 日报此前只存在于未合并分支，本轮已归位主干。11-23 的工作由 Issue 评论、PR 与 Git 反推，并经三项独立复验补证。
+- **镜像脱节 5 天**：11-23 规划轮的三份文档滞留在 PR #152 未合并，主干 `TASKS.md` 仍把已关闭的 #146/#147 列为 `ready`。本轮合并 #152 后已校准本快照。
+- **#143 解除阻塞**：原标准要求复现 `ce3ab0d` 时代的历史 auth 双漂移原始样本；Executor 已报告原始日志不在本机，独立复验也确认仓库内无对应样本。该前提已不可获得，继续挂 `blocked` 只会空转。已按契约 4.1 重新界定为可执行的测试侧隔离修复并转 `ready`，#138 保留为现象档案。
+- **#158 / #159 纳入总线并结案**：两个 PR 由仓库所有者于 11-25 提出，CI 全绿、从未合并，也没有任何 Issue 或日报记录其存在。已补建 #161 记录范围与红线；用户于 2026-11-28 答复按推荐方案 **暂不合并，两个 PR 保持开放**，#161 已关闭（D-053、D-054）。代价：主干仍保留默认管理员名单与演示密码，辅助服务仍存在无凭据入站路径。重新触发条件见 D-054。
+- **无 pending 项**：D-053 已由用户答复转为已确认（D-054），本轮无待转正项。D-012 A、D-019 A、D-023 A 继续有效。开放 P0 = 0、P1 = 0。M6 10/10 成员关闭（成功信号 1/3）；M7 6/11 且冻结。

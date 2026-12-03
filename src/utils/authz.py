@@ -11,6 +11,7 @@ def is_admin_user(user):
     username = user_info.get("username")
     if not Config.ADMIN_USERS:
         return False
+    # Reservation may normalize variants, but admin grants bind to the exact stored name.
     return bool(username and username in Config.ADMIN_USERS)
 
 
