@@ -5,19 +5,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'requirements/**'
-      - '.bandit'
-      - '.github/workflows/security-scan.yml'
+    branches: [main, develop]
   pull_request:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'requirements/**'
-      - '.bandit'
-      - '.github/workflows/security-scan.yml'
   schedule:
     # 每周一凌晨 2 点（UTC）全量执行
     - cron: '0 2 * * 1'
@@ -37,45 +27,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-
-      - name: Detect dependency audit scope
-        id: scope
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run_dep_audit=true" >> "$GITHUB_OUTPUT"
-            echo "Full dependency audit enabled (${{ github.event_name }})"
-            exit 0
-          fi
-
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED=$(git diff --name-only HEAD^1 HEAD)
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              echo "run_dep_audit=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            CHANGED=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          fi
-
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(requirements/(requirements|requirements-ml)\.txt$|\.github/workflows/security-scan\.yml$)'; then
-            echo "run_dep_audit=true" >> "$GITHUB_OUTPUT"
-            echo "Dependency files changed: running pip-audit"
-          else
-            echo "run_dep_audit=false" >> "$GITHUB_OUTPUT"
-            echo "No dependency files changed: running Bandit static scan only"
-          fi
+          persist-credentials: false
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
-          enable-cache: ${{ steps.scope.outputs.run_dep_audit == 'true' }}
+          enable-cache: true
           cache-dependency-glob: |
             requirements/requirements-ml.txt
             requirements/requirements.txt
@@ -99,10 +59,23 @@ jobs:
           PY
           .venv-bandit/bin/bandit -c .bandit -r src/ -lll
 
-      # 仅在依赖变更或定时/手动全量触发时安装完整运行依赖并运行 pip-audit。
+      - name: Run Safety (依赖漏洞扫描)
+        env:
+          SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
+        run: |
+          # safety 3.x 需登录；未配置 secret 时显式跳过，避免留下误导性空报告。
+          if [ -z "$SAFETY_API_KEY" ]; then
+            echo "::notice::未配置 SAFETY_API_KEY，跳过 Safety 扫描（safety 3.x 需登录）"
+            echo '{"skipped": true, "reason": "SAFETY_API_KEY not configured"}' > safety-report.json
+            exit 0
+          fi
+          uv venv .venv-safety
+          uv pip install --python .venv-safety/bin/python safety
+          .venv-safety/bin/safety scan --json > safety-report.json || true
+          .venv-safety/bin/safety scan || true
+      
       # 使用 CPU 版 PyTorch 索引避免拉取 ~2.5 GB 的 CUDA GPU 依赖。
       - name: Run pip-audit (依赖漏洞审计)
-        if: steps.scope.outputs.run_dep_audit == 'true'
         run: |
           uv venv .venv-audit
           uv pip install --python .venv-audit/bin/python \
@@ -126,12 +99,13 @@ jobs:
           PY
 
       - name: Upload security reports
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: security-reports
           path: |
             bandit-report.json
+            safety-report.json
             pip-audit-report.json
           retention-days: 14
           if-no-files-found: ignore
@@ -158,5 +132,5 @@ jobs:
               total = sum(len(d["vulns"]) for d in deps)
               print(f"- **pip-audit**: {total} known vulnerabilities in {len(deps)} packages (report-only)")
           else:
-              print("- **pip-audit**: skipped (no dependency changes; runs on requirements changes & weekly schedule)")
+              print("- **pip-audit**: 未产生报告；请检查上游门禁和审计步骤")
           PY

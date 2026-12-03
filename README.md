@@ -451,15 +451,15 @@ pwsh -NoProfile -File scripts/verify_project.ps1
 
 ### CI
 
-`.github/workflows/ci.yml` 在 push（main）、PR（main）及手动触发（`workflow_dispatch`）时先经 `changes` 路径检测，再按变更范围并行运行对应 job：
+`.github/workflows/ci.yml` 在 push（main / develop）、PR（main）与手动触发时运行，保留所有测试门禁：
 
-- **docs-check**：文档死链门禁（`scripts/check_documented_paths.py`，纯标准库，文档或后端变更时运行）
-- **backend-fast**：使用 `uv` + `requirements/requirements-ci.txt` 快速安装 → Ruff → unit/api 测试 + 覆盖率门禁 + 慢用例 Top10 写入 step summary
-- **integration**：与 `backend-fast` 并行启动，拉起 MySQL 8.0 + Redis 7 服务容器，导入 SQL 并跑 `alembic upgrade head`，再执行 integration 层用例，产出覆盖率制品
-- **frontend-fast**：`npm ci --prefer-offline --no-audit --no-fund` → lint → format check → Vitest → build → 首屏体积预算（`frontend/bundle-budget.json`）
-- **rust-core**：Cargo 缓存 + cargo fmt / clippy（`-D warnings`）/ test → maturin release 构建 → 冒烟导入
+- **docs-check**：文档死链门禁（`scripts/check_documented_paths.py`）
+- **backend-fast**：Ruff → unit/api 测试 + 覆盖率门禁 + 慢用例 Top10 写入 step summary
+- **frontend-fast**：lint → format check → Vitest → build → 首屏体积预算（`frontend/bundle-budget.json`）
+- **integration**：拉起 MySQL 8.0 + Redis 7 服务容器，导入 SQL 并跑 `alembic upgrade head`，再执行 integration 层用例，产出覆盖率制品
+- **rust-core**：cargo fmt / clippy（`-D warnings`）/ test → maturin release 构建 → 冒烟导入
 
-`.github/workflows/security-scan.yml` 在 `src/`、`requirements/`、`.bandit` 或工作流本身变更时触发，另于每周一凌晨 02:00 UTC 定时全量运行（支持 `workflow_dispatch`）：每次均执行 Bandit 静态扫描与 HIGH/CRITICAL 阻断门禁，依赖变更或定时/手动触发时通过 CPU 版 PyTorch 索引执行 `pip-audit` 审计。
+`.github/workflows/security-scan.yml` 保留上述推送与 PR 触发范围，并支持手动运行和每周定时执行。Bandit 的 HIGH/CRITICAL 检查仍阻断，pip-audit 保留完整依赖报告，Safety 在配置令牌时执行。
 
 ## 可选扩展
 
@@ -549,12 +549,8 @@ cd frontend && npm ci && npm run build   # 产物在 frontend/dist
 
 ## 贡献与许可
 
-贡献流程、分支约定与提交规范见 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)。简要步骤：
+常规改动完成适用验证与自审后，在授权和分支规则允许时直接推送 `main`。需要独立审查、分支规则要求 PR 或无写权限时，按[贡献指南](docs/CONTRIBUTING.md)提交 PR。
 
-1. Fork 仓库并创建功能分支
-2. 本地跑通对应层的质量门禁（见[开发与测试](#开发与测试)）
-3. 提交 Pull Request，说明动机、影响范围与验证方式
-
-问题与建议请提交 [Issue](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues)。
+需要持续跟踪的问题或建议请使用 [GitHub Issues](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues)。
 
 本项目基于 [MIT License](LICENSE.md) 开源。

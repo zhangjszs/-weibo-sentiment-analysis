@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,82 +17,14 @@ concurrency:
 
 jobs:
   # --- Path-based change detection to skip untouched stacks ---
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      docs: ${{ steps.filter.outputs.docs }}
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
-      rust: ${{ steps.filter.outputs.rust }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-
-      - name: Detect changed areas
-        id: filter
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "docs=true" >> "$GITHUB_OUTPUT"
-            echo "backend=true" >> "$GITHUB_OUTPUT"
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-            echo "workflow_dispatch: running all jobs"
-            exit 0
-          fi
-
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED=$(git diff --name-only HEAD^1 HEAD)
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              echo "docs=true" >> "$GITHUB_OUTPUT"
-              echo "backend=true" >> "$GITHUB_OUTPUT"
-              echo "frontend=true" >> "$GITHUB_OUTPUT"
-              echo "rust=true" >> "$GITHUB_OUTPUT"
-              echo "push fallback (no reachable before SHA): running all jobs"
-              exit 0
-            fi
-            CHANGED=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          fi
-
-          echo "Changed files:"
-          echo "$CHANGED"
-
-          match_any() {
-            if printf '%s\n' "$CHANGED" | grep -Eq "$1"; then
-              echo "true"
-            else
-              echo "false"
-            fi
-          }
-
-          DOCS=$(match_any '^(README\.md|docs/|scripts/check_documented_paths\.py|\.github/workflows/ci\.yml$)')
-          BACKEND=$(match_any '^(src/|tests/|scripts/|alembic/|alembic\.ini$|run\.py$|pyproject\.toml$|pytest\.ini$|requirements/(requirements|requirements-ci)\.txt$|docs/database/init_database\.sql$|\.github/workflows/ci\.yml$)')
-          FRONTEND=$(match_any '^(frontend/|\.github/workflows/ci\.yml$)')
-          RUST=$(match_any '^(rust/|\.github/workflows/ci\.yml$)')
-
-          {
-            echo "docs=${DOCS}"
-            echo "backend=${BACKEND}"
-            echo "frontend=${FRONTEND}"
-            echo "rust=${RUST}"
-          } >> "$GITHUB_OUTPUT"
-
-          echo "Detected flags: docs=${DOCS} backend=${BACKEND} frontend=${FRONTEND} rust=${RUST}"
-
   # --- Documentation dead-link gate (pure stdlib, ~5s) ---
   docs-check:
-    needs: [changes]
-    if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # #50：文档死链门禁——README/docs 中反引号引用的文件路径必须存在。
       # 纯标准库脚本，无需项目依赖；独立成轻量 job，文档变更无需拉起后端测试。
@@ -101,15 +33,15 @@ jobs:
 
   # --- Fast backend gate: lint + unit/api tests (no external services) ---
   backend-fast:
-    needs: [changes]
-    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
           enable-cache: true
@@ -173,15 +105,15 @@ jobs:
 
   # --- Frontend gate: lint + format + unit tests + build + bundle budget ---
   frontend-fast:
-    needs: [changes]
-    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           cache: 'npm'
@@ -216,8 +148,6 @@ jobs:
 
   # --- Integration tests: needs MySQL + Redis (runs in parallel with backend-fast) ---
   integration:
-    needs: [changes]
-    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -245,10 +175,12 @@ jobs:
           --health-retries=10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
           enable-cache: true
@@ -299,7 +231,7 @@ jobs:
 
       - name: Upload integration coverage report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: integration-coverage
           path: coverage-integration.xml
@@ -307,21 +239,21 @@ jobs:
 
   # --- Optional Rust accelerator (weibo_core) ---
   rust-core:
-    needs: [changes]
-    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
           enable-cache: false
 
       - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust/weibo_core
 

@@ -1,9 +1,8 @@
 # 环境探测缓存
 
-> 人工可直接编辑本文件覆盖；人工版本优先于重新探测。
-> 机器相关信息（绝对路径等）**不得**写入本文件。
+> 以下为历史环境探测与排障记录，使用前请在当前环境核实依赖和版本。共享记录使用相对路径及占位凭据。
 
-- 主分支：main（未设保护，可直接推送）
+- 主分支为 `main`。推送前按 [AGENTS.md](../AGENTS.md) 核实本次授权与当前分支规则。
 - 后端安装：`.venv/bin/python`（Python 3.12.14），依赖已就绪
 - 后端 Lint：`.venv/bin/python -m ruff check src tests scripts`（#110 起 `scripts/` 纳入门禁；AGENTS.md 与 ci.yml 已同步）
 - 后端测试（fast gate）：`.venv/bin/python -m pytest -m "unit or api" -p no:launch_testing -p no:launch_ros -q --maxfail=1`
