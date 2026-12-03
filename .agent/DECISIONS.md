@@ -460,6 +460,12 @@
 - 后果是明确的：主干上的 Compose 模板仍保留默认管理员名单与演示密码，辅助服务仍存在无凭据的入站路径，#7/#15/#23/#28/#82 记录的相关问题随两个 PR 继续开放而不解决。这是有意的取舍而非疏忽，用户已知悉并选择先不合并。
 - 重新触发条件：(a) 用户直接要求合并；或 (b) #109 的可用容器环境就绪后，先按 4.4 模板补写 Issue 与逐条验收标准（含既有部署升级路径、首次管理员创建步骤、密钥轮换、Socket.IO 来源白名单），再由 Executor 领取实施。在此之前不新建相关实现任务。
 
+### D-057 / 2026-12-03 / #158、#159：补齐旧卷升级后经 Owner 明确同意合入
+
+- 本条取代 D-054 中暂不合并的处置，不抹去历史。当旧卷迁移脚本已通过隔离 MySQL 8 验证，并告知升级会使旧会话失效后，Owner 明确授权仅合并代码。先用 #171 把 #163 的迁移脚本与 #159（包含 #158）一起验收，一次合入 `main`（`d6f88d5119f2aa07c0660aeb31c6ebd18de43951`），未单独暴露无迁移脚本的中间状态。GitHub 已把 #158、#159 都标记为已合入。
+- #158 覆盖 Flask/JWT 密钥分离和辅助服务入站鉴权（[CI](https://github.com/zhangjszs/-weibo-sentiment-analysis/actions/runs/45551547308)）；#159 覆盖无种子账户初始化、显式创建管理员、数据库应用身份和用户房间身份约束（[CI](https://github.com/zhangjszs/-weibo-sentiment-analysis/actions/runs/45554227667)）。合并后 [CI](https://github.com/zhangjszs/-weibo-sentiment-analysis/actions/runs/47074715400) 的后端、前端、Rust 和集成全部通过；[Security Scan](https://github.com/zhangjszs/-weibo-sentiment-analysis/actions/runs/47074715327) 及 [CodeQL](https://github.com/zhangjszs/-weibo-sentiment-analysis/actions/runs/47074715391) 通过。旧卷测试验证创建账号、幂等重跑、变更测试密码、健康检查和保留原数据。
+- 升级仍须按 README 与部署指南准备独立 Flask/JWT 密钥、Spider/NLP 令牌、MySQL 限定业务库应用账号与独立 root 密码，并配置 Redis 认证。真实升级时旧 JWT 会失效，首个管理员走显式运维创建。没有部署、操作真实账号或卷、轮换线上密钥，也没有验收整栈、外部服务或 NLP 回调端到端。#164、#165、#166 仍分别验收，本决定不替代它们。
+
 ## 待用户确认（pending，低风险部分已按默认方案先行）
 
 - 当前无 pending 项；D-012 / D-019 / D-023 的默认 A 继续有效。
