@@ -18,7 +18,7 @@
 
 ## 🛡️ 质量门禁 (Quality Gate)
 
-推送或提交 PR 前，**必须**通过项目质量门禁。一条命令完成后端 + 前端全部检查：
+推送前按 [AGENTS.md](../AGENTS.md) 选择并通过适用的本地门禁。PowerShell 脚本可一次运行后端和前端快速检查：
 
 ```powershell
 pwsh -NoProfile -File scripts/verify_project.ps1
@@ -32,7 +32,7 @@ pwsh -NoProfile -File scripts/verify_project.ps1
 4. `npm run test:run` — 前端单元测试
 5. `npm run build` — 前端构建
 
-任一步骤失败立即退出，返回原始退出码。
+任一步骤失败立即退出，返回原始退出码。前端格式、构建体积和 TypeScript 检查按改动范围补跑，集成与 Rust 检查见对应 CI 作业。
 
 ### 跳过前端或后端
 
@@ -58,29 +58,29 @@ python scripts/healthcheck.py -b http://localhost:5000
 
 ### 环境要求
 
-- **Python**: 3.11+（当前使用 3.14）
-- **Node.js**: 20+（前端开发时需要）
+- **Python** 使用 3.11 或更高版本，复现 CI 用 3.11。
+- **Node.js** 使用 20 或更高版本，复现 CI 用 20。本地 mise 版本见 `mise.toml`。
 - **MySQL**: 8.0+（可选，单元测试使用 SQLite）
 - **Git**: 2.0+
 
 ### 1. 克隆并初始化
 
 ```bash
-git clone <repo-url>
-cd 微博舆情分析
+git clone https://github.com/zhangjszs/-weibo-sentiment-analysis.git weibo-sentiment-analysis
+cd weibo-sentiment-analysis
 ```
 
 ### 2. 创建虚拟环境并安装依赖
 
-```powershell
+```bash
 # 创建/使用 .venv
 python -m venv .venv
-source .venv/Scripts/activate   # Git Bash
-# 或: .venv\Scripts\activate    # PowerShell / CMD
+source .venv/bin/activate           # Linux/macOS
+# 或使用 .venv\Scripts\Activate.ps1  # PowerShell
 
-# 安装依赖
-pip install -r requirements/requirements.txt
-pip install -r requirements/requirements-dev.txt  # 开发依赖
+# 与 CI 一样先安装 ML 依赖，使用 CPU 版 PyTorch
+python -m pip install -r requirements/requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements/requirements.txt -r requirements/requirements-dev.txt
 ```
 
 ### 3. 环境变量
@@ -96,14 +96,13 @@ DB_PASSWORD=root
 DB_NAME=weibo_analysis
 ```
 
-> 本地开发若没有 MySQL，质量门禁的 `unit + api` 测试不会连接数据库。
-> 集成测试需要 MySQL 时使用 `pytest -m integration`。
+> `unit + api` 测试默认使用内存 SQLite，无需 MySQL 或 Redis。按 CI 口径运行集成测试时，用 `TEST_DATABASE_URL` 指向专用 MySQL 测试库，并启动 Redis。
 
 ### 4. 前端依赖
 
 ```powershell
 cd frontend
-npm install
+npm ci
 cd ..
 ```
 
@@ -116,8 +115,7 @@ cd ..
 **终端 1 — 后端：**
 
 ```powershell
-source .venv/Scripts/activate
-python src/app.py
+python run.py
 # Flask 运行在 http://localhost:5000
 ```
 
@@ -150,7 +148,7 @@ docker compose up -d
 
 ## 🧪 测试分层
 
-| Marker | 含义 | 默认门禁 | 需要的外部服务 |
+| Marker | 含义 | 快速门禁 | 需要的外部服务 |
 |--------|------|----------|---------------|
 | `unit` | 纯逻辑，无外部服务 | ✅ 运行 | 无 |
 | `api` | Flask client 测试 | ✅ 运行 | 无 |
@@ -162,16 +160,16 @@ docker compose up -d
 
 ```powershell
 # 门禁测试（单元 + API）
-pytest -m "unit or api" -q
+pytest -m "unit or api"
 
 # 查看最慢的 20 个测试
 pytest -m "unit or api" --durations=20
 
-# 集成测试（需要 MySQL）
-pytest -m integration -q
+# 集成测试（按 CI 口径准备 MySQL 和 Redis）
+pytest -m integration
 
 # 全部测试（包含需要外部服务的）
-pytest -q
+pytest
 
 # 单个测试文件
 pytest tests/test_project_health.py -v
@@ -191,52 +189,7 @@ pytest -m "unit or api" --cov=src --cov-report=term-missing
 
 ## 📏 代码规范
 
-### Python
-
-项目使用 **Ruff** 做静态检查和 **Black** 做格式化：
-
-```powershell
-# 检查代码
-ruff check src tests scripts
-
-# 自动修复
-ruff check --fix src tests scripts
-
-# 格式化
-black src tests
-```
-
-配置在 `pyproject.toml` 中：
-- 行长度：88
-- Python 目标版本：3.11
-- 启用规则：E, W, F, I, B, C4, UP
-
-### 命名规范
-
-```python
-# 变量和函数：snake_case
-user_name = "tester"
-def get_user_data(): ...
-
-# 类：PascalCase
-class UserService: ...
-
-# 常量：UPPER_CASE
-MAX_RETRY_COUNT = 3
-```
-
-### 提交规范
-
-```
-<type>(<scope>): <subject>
-
-feat:    新功能
-fix:     修复 bug
-docs:    文档更新
-refactor: 代码重构
-test:    测试相关
-chore:   构建/工具配置
-```
+Python 格式与静态检查见[编码规范](CODING_STANDARDS.md)，提交流程见[贡献指南](CONTRIBUTING.md)。
 
 ---
 
@@ -244,8 +197,9 @@ chore:   构建/工具配置
 
 ```
 微博舆情分析/
+├── run.py                  # Flask 应用入口
 ├── src/                    # 后端源代码
-│   ├── app.py              # Flask 应用入口
+│   ├── app.py              # 应用工厂
 │   ├── database.py         # 数据库连接（SQLAlchemy）
 │   ├── config/             # 配置（settings.py）
 │   ├── models/             # ORM 数据模型
@@ -266,8 +220,9 @@ chore:   构建/工具配置
 ├── tests/                  # 后端测试
 ├── scripts/                # 工具脚本
 ├── requirements/           # Python 依赖
-├── database/               # SQL 初始化脚本
+├── alembic/                # Schema 迁移
 └── docs/                   # 文档
+    └── database/           # 冻结 SQL 归档
 ```
 
 ---
@@ -276,7 +231,7 @@ chore:   构建/工具配置
 
 ### 启动时 MySQL 连接失败
 
-质量门禁测试不需要 MySQL。如果只是运行 `pytest -m "unit or api"`，确保 `.env` 中 `DB_HOST` 指向一个可达地址即可（连接会在 5 秒超时后报告失败，不影响测试结果）。
+`pytest -m "unit or api"` 默认使用内存 SQLite。若测试误连 MySQL，先检查 shell 或 `.env` 是否设置了 `TEST_DATABASE_URL`。若应用启动或集成测试连接失败，检查目标数据库服务与连接配置。
 
 ### .venv 中没有 pip
 
@@ -286,10 +241,7 @@ python -m ensurepip --upgrade
 
 ### `npm ci` 失败
 
-```powershell
-cd frontend
-npm install   # 重新生成 lockfile
-```
+先检查 Node 版本、registry 可达性和 `package.json` 与锁文件是否匹配。需要改动依赖时，在 `frontend/` 更新锁文件并重新执行 `npm ci` 验证。
 
 ### Windows Store Python 拦截
 

@@ -37,7 +37,7 @@ root/
 ├── tests/                  # 测试文件
 ├── docs/                   # 文档
 ├── scripts/                # 运维脚本
-└── 数据库/                 # 数据库脚本
+└── alembic/                # Schema 迁移
 ```
 
 ---
@@ -129,22 +129,7 @@ ruff check src/ tests/ scripts/
 
 ### 提交代码
 
-```bash
-# pre-commit 自动运行检查
-git add .
-git commit -m "feat: 添加新功能"
-```
-
-提交格式: `<type>(<scope>): <description>`
-
-| 类型 | 说明 |
-|------|------|
-| feat | 新功能 |
-| fix | 修复 |
-| docs | 文档 |
-| style | 格式 |
-| refactor | 重构 |
-| test | 测试 |
+提交格式与交付流程见[贡献指南](CONTRIBUTING.md)。提交前按改动范围运行适用检查，已安装的 pre-commit 钩子会在提交时运行。
 
 ---
 
