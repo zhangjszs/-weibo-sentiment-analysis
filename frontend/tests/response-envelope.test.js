@@ -16,15 +16,9 @@ vi.mock('element-plus', () => ({
 }))
 
 const replaceMock = vi.fn(() => Promise.resolve())
-vi.mock('@/router', () => ({
-  default: {
-    currentRoute: { value: { fullPath: '/home' } },
-    replace: (...args) => replaceMock(...args),
-  },
-}))
 
 import { ElMessage } from 'element-plus'
-import request from '@/api/request.js'
+import request, { configureRequestNavigation } from '@/api/request'
 
 // 按包络 code 伪造 axios 响应（经自定义 adapter，不触网）。
 const envelopeAdapter =
@@ -40,6 +34,10 @@ const envelopeAdapter =
 
 beforeEach(() => {
   vi.clearAllMocks()
+  configureRequestNavigation({
+    getFullPath: () => '/home',
+    replace: (...args) => replaceMock(...args),
+  })
 })
 
 describe('response envelope contract (#18)', () => {
