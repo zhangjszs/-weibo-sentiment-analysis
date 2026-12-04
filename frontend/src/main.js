@@ -18,12 +18,17 @@ import '@fontsource/inter/800.css'
 
 import App from './App.vue'
 import router from './router'
+import { configureRequestNavigation } from './api/request'
 import { installElementPlus } from './plugins/elementPlus'
 import './styles/theme.scss'
 import './styles/index.scss'
 const app = createApp(App)
 
 app.use(createPinia())
+configureRequestNavigation({
+  getFullPath: () => router.currentRoute?.value?.fullPath,
+  replace: (target) => router.replace(target),
+})
 app.use(router)
 installElementPlus(app)
 

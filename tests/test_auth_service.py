@@ -75,7 +75,7 @@ def patched_collaborators():
 @pytest.fixture
 def patched_admin_users(monkeypatch):
     """提供可配置的 Config.ADMIN_USERS，默认空（无管理员）。"""
-    monkeypatch.setattr(Config, "ADMIN_USERS", "")
+    monkeypatch.setattr(Config, "ADMIN_USERS", set())
     return Config
 
 
@@ -174,7 +174,7 @@ class TestLogin:
         self, mock_user_repo, patched_collaborators, patched_admin_users
     ):
         """username 在 Config.ADMIN_USERS 中 → is_admin=True"""
-        patched_admin_users.ADMIN_USERS = "alice,bob"
+        patched_admin_users.ADMIN_USERS = {"alice", "bob"}
         mock_user_repo.find_by_username.return_value = _make_user(username="alice")
         service = AuthService()
 
@@ -186,7 +186,7 @@ class TestLogin:
         self, mock_user_repo, patched_collaborators, patched_admin_users
     ):
         """username 不在 Config.ADMIN_USERS 中 → is_admin=False"""
-        patched_admin_users.ADMIN_USERS = "bob,carol"
+        patched_admin_users.ADMIN_USERS = {"bob", "carol"}
         mock_user_repo.find_by_username.return_value = _make_user(username="alice")
         service = AuthService()
 
@@ -198,7 +198,7 @@ class TestLogin:
         self, mock_user_repo, patched_collaborators, patched_admin_users
     ):
         """Config.ADMIN_USERS 为空 → is_admin=False（空字符串 falsy）"""
-        patched_admin_users.ADMIN_USERS = ""
+        patched_admin_users.ADMIN_USERS = set()
         mock_user_repo.find_by_username.return_value = _make_user(username="alice")
         service = AuthService()
 
@@ -260,17 +260,38 @@ class TestLogin:
 
         assert data["user"]["id"] == 99
 
-    def test_username_in_data_uses_login_input(
-        self, mock_user_repo, patched_collaborators, patched_admin_users
+    @pytest.mark.parametrize(
+        ("stored", "is_admin"),
+        [("Operator", True), ("operator", False), ("Operator ", False)],
+    )
+    def test_login_uses_stored_username_for_token_and_admin_status(
+        self, mock_user_repo, patched_collaborators, patched_admin_users, stored, is_admin
     ):
-        """返回数据中的 username 使用入参（而非仓储返回的 username）"""
-        user = _make_user(username="repo_name")
-        mock_user_repo.find_by_username.return_value = user
-        service = AuthService()
+        """Token and login role both use the exact authenticated repository identity."""
+        patched_admin_users.ADMIN_USERS = {"Operator"}
+        mock_user_repo.find_by_username.return_value = _make_user(username=stored)
 
-        _, _, data = service.login("input_name", "secret")
+        success, _, data = AuthService().login("Operator", "secret")
 
-        assert data["user"]["username"] == "input_name"
+        assert success
+        assert data["user"]["username"] == stored
+        assert data["user"]["is_admin"] is is_admin
+        patched_collaborators["create_token"].assert_called_once_with(1, stored)
+
+
+@pytest.mark.parametrize(
+    "username", ["operator", "Operator", "OPERATOR", " operator", "operator ", " operator "]
+)
+def test_public_registration_cannot_claim_an_allowlisted_name(
+    mock_user_repo, patched_collaborators, patched_admin_users, username
+):
+    patched_admin_users.ADMIN_USERS = {"operator"}
+    mock_user_repo.find_by_username.return_value = None
+
+    success, _ = AuthService().register(username, "strong-password", "strong-password")
+
+    assert not success
+    mock_user_repo.create.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

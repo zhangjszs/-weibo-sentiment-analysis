@@ -4,6 +4,7 @@ from typing import Any
 
 from config.settings import Config
 from repositories.user_repository import UserRepository
+from utils.authz import is_admin_user
 from utils.jwt_handler import create_token
 from utils.log_sanitizer import SafeLogger
 from utils.login_lockout import (
@@ -49,7 +50,8 @@ class AuthService:
 
         clear_failures(username, client_ip)
 
-        # Generate Token
+        # MySQL may match login input case-insensitively. Authorize the stored identity.
+        username = user["username"]
         token = create_token(user.get("id"), username)
         user_data = {
             "token": token,
@@ -57,7 +59,7 @@ class AuthService:
                 "id": user.get("id"),
                 "username": username,
                 "create_time": str(user.get("create_time", "")),
-                "is_admin": bool(Config.ADMIN_USERS and username in Config.ADMIN_USERS),
+                "is_admin": is_admin_user(user),
             },
         }
         logger.info(f"User login success: {username}")
@@ -79,6 +81,12 @@ class AuthService:
         strength = check_password_strength(password)
         if not strength["valid"]:
             return False, f"密码强度不足：{', '.join(strength['suggestions'])}"
+
+        # Reserve equivalent names without widening existing administrator grants.
+        if username.strip().casefold() in {
+            name.strip().casefold() for name in Config.ADMIN_USERS
+        }:
+            return False, "该用户名不可用"
 
         if self.user_repo.find_by_username(username):
             return False, "该用户名已被注册"
