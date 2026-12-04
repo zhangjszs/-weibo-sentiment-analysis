@@ -41,9 +41,9 @@ source venv/bin/activate  # Linux/Mac
 pip install -r requirements/requirements.txt
 
 # 3. 数据库初始化（Alembic 单一真相，见 docs/database/README.md）
-# 归档 SQL 已冻结至 docs/database/，不再作为建表依据
+# 在已创建的空库中加载无账户的兼容基础表，再应用迁移
+mysql -u root -p wb < docs/database/init_database.sql
 alembic upgrade head
-# 离线审计/种子（可选）：mysql -u root -p wb < docs/database/init_database.sql
 
 # 4. 配置环境变量
 cp .env.example .env
@@ -59,10 +59,12 @@ python run.py  # 后端
 项目根目录提供 `docker-compose.yml`，默认拉起以下服务：
 - `mysql`（业务数据库）
 - `redis`（任务队列/结果后端）
-- `web`（Flask 后端，端口 `5000`）
+- `web`（Flask 后端，默认仅将 `5000` 绑定到宿主机回环地址）
 - `frontend`（Nginx 前端，端口 `3000`）
-- `spider-api`、`spider-worker`（端口 `8090`）
-- `nlp-api`、`nlp-worker`（端口 `8091`）
+- `spider-api`、`spider-worker`（Spider API 在容器网络监听 `8090`）
+- `nlp-api`、`nlp-worker`（NLP API 在容器网络监听 `8091`）
+
+启动前把 `.env.example` 复制为 `.env`，为 `SECRET_KEY`、`JWT_SECRET_KEY`、`SPIDER_SERVICE_TOKEN` 、`NLP_SERVICE_TOKEN`、`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD` 和 `REDIS_PASSWORD` 分别生成随机值。每项可单独运行 `python -c "import secrets; print(secrets.token_hex(32))"`。两把签名密钥必须不同。更换旧 JWT 密钥后，用户需重新登录。
 
 启动：
 ```bash
@@ -74,18 +76,41 @@ docker compose up -d --build
 docker compose down
 ```
 
-仅启动 Spider/NLP 独立服务（宿主机 Flask 模式）：
-```bash
-docker compose up -d --build redis spider-api spider-worker nlp-api nlp-worker
-```
+如需宿主机直连，使用 [README 中的本地回环地址覆盖配置](../README.md#宿主机联调辅助-api)。新卷通过无账户的初始化 SQL 创建基础表，首个管理员通过 [终端创建流程](../README.md#5-创建首个账号) 创建。
 
-宿主机 `.env` 需启用远程调度配置：
-```bash
-SPIDER_SERVICE_ENABLED=True
-SPIDER_SERVICE_BASE_URL=http://localhost:8090
-NLP_SERVICE_ENABLED=True
-NLP_SERVICE_BASE_URL=http://localhost:8091
-```
+### 已有 Compose 数据卷升级
+
+MySQL 镜像只在首次初始化空卷时应用环境变量，存量卷不会自动创建新应用账号。**必须在新版 `docker compose up` 之前完成账号迁移**，否则 MySQL 应用账号健康检查将失败，业务服务无法启动。
+
+1. 先备份旧卷和配置，并确认备份可恢复。在维护窗口停止业务写入，保留原 MySQL 容器运行。不要执行 `docker compose down -v`。
+2. 基于新版配置准备受保护的 `.env.upgrade`（不要提交到 Git），配置全部必填变量。目标 `MYSQL_USER`、`MYSQL_DATABASE` 和 `MYSQL_PASSWORD` 必须与新版 Compose 一致；使用独立的专用应用账号，确认既有同名账号的归属。以下命令在新版 Compose 文件所在目录、与旧实例相同的 Compose project 中执行，且不能用另一套 shell 环境变量覆盖目标配置。
+3. 执行专用迁移脚本。脚本读取目标 Compose 的实际解析值、交互提示当前 root 密码，通过现存容器的本地 Unix socket 登录；只创建/更新目标应用账号并验证与 healthcheck 一致的 TCP 登录。不打印密码、解析后的配置或 SQL 错误原文。不执行 schema 迁移或启动服务。
+
+   ```bash
+   python scripts/migrate_compose_mysql_account.py --env-file .env.upgrade --apply
+   ```
+
+   脚本使用等价的幂等 SQL（下列为默认库名与用户名示意，密码占位符必须由目标配置替换；优先运行脚本，不要直接执行占位符）：
+
+   ```sql
+   CREATE USER IF NOT EXISTS 'weibo'@'%' IDENTIFIED BY '<MYSQL_PASSWORD>';
+   ALTER USER 'weibo'@'%' IDENTIFIED BY '<MYSQL_PASSWORD>';
+   GRANT ALL PRIVILEGES ON `wb`.* TO 'weibo'@'%';
+   ```
+
+   若账号存在其他 Host、角色、全局或其他库权限，脚本拒绝修改，不自动撤销权限。为避免 MySQL GRANT 通配符扩权，脚本仅接受纯字母数字库名（如默认 `wb`）；其他库名需 DBA 单独审计。若实例不可达或任一步失败，停止升级并核查，不能继续启动；MySQL 账号 DDL 可能部分提交，应在人工确认后重试。
+   GitHub 的集成检查使用临时 MySQL 8 容器和独立数据卷验证这条路径：预先保留测试数据、创建及重复更新应用账号、检查新密码、以新版健康检查重启并读取原数据。测试不连接生产，也不替代维护窗口中的完整上线验收。
+
+4. 在同一维护窗口独立轮换 root 密码，令实际 `root@localhost` 的密码与目标 `MYSQL_ROOT_PASSWORD` 一致。新版设置 `MYSQL_ROOT_HOST: localhost`，且不暴露数据库宿主机端口，所以必须通过 `docker compose exec` 在容器内连接，不从宿主机远程连接 root。该环境变量不会删除存量卷中旧的远程 root 账号，必须另行审计。交互式操作时禁用客户端历史，先核对 `CURRENT_USER()`，再按 DBA 流程轮换并重新登录验证：
+
+   ```bash
+   docker compose --env-file .env.upgrade exec mysql sh -c 'export MYSQL_HISTFILE=/dev/null; exec mysql --protocol=socket -uroot -p'
+   ```
+
+5. 在用于启动的同一份配置中显式设置 `ADMIN_USERS`，填写信任且确实存在于旧库中的用户名，拼写和大小写与数据库一致。生产及 staging 缺少该配置时会拒绝启动。此前使用外部反代或其他宿主机服务直连旧端口的，先复核网络拓扑：新版只把 Web 绑定在本机回环地址，MySQL、Redis 与辅助服务留在容器网络，不应通过对公网重新暴露这些端口来绕过。
+6. 账号迁移、root 轮换、管理员和网络配置验证通过后，才允许使用同一目标配置启动新版 Compose。数据库结构迁移必须遵循数据库指南并另获授权；不直接重放旧初始化 SQL。空卷不含预置管理员，按本指南使用 `scripts/create_admin.py` 显式创建，而不是启用默认演示账户。
+
+旧版初始化脚本曾写入演示账户。上线前审计这些身份，禁用或更换曾使用公开凭据的账户密码，并仅保留可信管理员。已签发的旧格式 JWT 升级后会失效。
 
 ## 🔧 环境要求
 
@@ -148,11 +173,9 @@ mysql -u root -p
 # 创建数据库
 CREATE DATABASE wb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-# 建表（Alembic 单一真相，替代手写 SQL）
-# 在项目根目录执行：
+# 退出 MySQL 后，在项目根目录对空库执行
+#   mysql -u root -p wb < docs/database/init_database.sql
 #   alembic upgrade head
-# 归档 SQL 仅作离线审计：docs/database/init_database.sql
-# 若需 MySQL 交互式建库，可直接 CREATE DATABASE 后执行上条 alembic 命令。
 
 # 创建用户（可选）
 CREATE USER 'weibo_user'@'localhost' IDENTIFIED BY 'your_password';
@@ -170,15 +193,17 @@ DB_PORT=3306
 DB_USER=weibo_user
 DB_PASSWORD=your_password
 DB_NAME=wb
-SECRET_KEY=replace-me
-JWT_SECRET_KEY=replace-me-too
+# 将下列两项分别填为独立生成的随机值（每项至少 32 字符）
+SECRET_KEY=
+JWT_SECRET_KEY=
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+# production / staging 必须填写可信管理员用户名，大小写与数据库记录一致
+ADMIN_USERS=
 ```
 
 安全建议：
 
 - 保持 `AUTO_CREATE_DEMO_ADMIN=False`
-- 保持 `DEMO_ADMIN_RESET_PASSWORD=False`
 - 生产环境务必设置 `FLASK_ENV=production`
 
 ## 📦 依赖安装

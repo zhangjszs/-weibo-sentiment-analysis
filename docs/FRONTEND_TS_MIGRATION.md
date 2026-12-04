@@ -228,7 +228,7 @@ export interface UserState {
 
 ### 9.1 `auth.js` 的六个调用
 
-[`frontend/src/api/auth.js`](../frontend/src/api/auth.js) 的六个导出均经 [`frontend/src/api/index.js`](../frontend/src/api/index.js) 的默认重导出进入公共 [`frontend/src/api/request.js`](../frontend/src/api/request.js)。六个成功响应的 HTTP 状态和包络 `code` 均为 200。后端 [`ok` / `error`](../src/utils/api_response.py#L13-L30) 含 `code`、`msg`、`timestamp`，有请求标识时附 `request_id`；仅在数据非 `None` 时挂 `data`。不要把 `data` 视为必填，也不要把所有失败体都当成该结构：例如[`rate_limit`](../src/utils/rate_limiter.py#L211-L224) 的 HTTP 429 含 `code`、`msg`、`data.retry_after`，不通过该包络函数。
+[`frontend/src/api/auth.js`](../frontend/src/api/auth.js) 的六个导出均经 [`frontend/src/api/index.js`](../frontend/src/api/index.js) 的默认重导出进入公共 [`frontend/src/api/request.js`](https://github.com/zhangjszs/-weibo-sentiment-analysis/blob/df989ea/frontend/src/api/request.js)。六个成功响应的 HTTP 状态和包络 `code` 均为 200。后端 [`ok` / `error`](../src/utils/api_response.py#L13-L30) 含 `code`、`msg`、`timestamp`，有请求标识时附 `request_id`；仅在数据非 `None` 时挂 `data`。不要把 `data` 视为必填，也不要把所有失败体都当成该结构：例如[`rate_limit`](../src/utils/rate_limiter.py#L211-L224) 的 HTTP 429 含 `code`、`msg`、`data.retry_after`，不通过该包络函数。
 
 | 导出 / HTTP | 请求与前端消费 | 成功 `data` / 副作用 | 失败或未登录 | 基线凭据 |
 |---|---|---|---|---|
@@ -245,8 +245,8 @@ export interface UserState {
 
 - **实例与成功路径**：`request` 为默认导出的 Axios 实例（相对站点 URL、30 秒、Cookie、JSON Content-Type）；同文件另导出 `http` 的 `get/post/put/delete/request` 薄封装，桶只导出默认值。Axios fulfilled 拦截器取 `response.data`，`code` 在 `[200,300)`（含 201/202）或等于 409 时返回**完整业务包络**，不是 AxiosResponse、也不是包络内部 `data`。业务码 409 静默透传只发生在 fulfilled 路径；被 Axios 拒绝的 HTTP 409 走 HTTP 错误分支，不自动转为成功。见 [`request-error-paths`](../frontend/tests/request-error-paths.test.js#L66-L86)。
 - **二进制/非包络**：当前 `request.js` **没有** Blob、`responseType:'blob'`、原始响应直通或空响应特判。普通 Blob 无 `code`，会进入业务失败（`请求失败`），不能声明 Blob 成功重载；SPA CSV 的 Blob 在本地 [`downloadCsv`/`downloadBlob`](../frontend/src/utils/index.ts#L250-L299) 生成，并非该实例的响应类型。
-- **错误路径**：fulfilled 的非成功业务码用包络 `msg`（否则 `请求失败`）构造 `new Error` 并拒绝，401/403/404/500 有特定提示；Axios rejected 分支始终拒绝**原始 error 对象**，按 HTTP 状态（401/403/404/408/500/502/503、其余取 `data?.msg` 或状态码）或无响应（`ECONNABORTED` 超时、有 request 无 response 为网络错误、两者均无为配置错误）提示。不要把 HTTP `data.msg` 和业务 Error 的 `message` 统一承诺给调用端。见 [`request.js` 两类响应拦截器](../frontend/src/api/request.js#L82-L167) 与 [`request-error-paths`](../frontend/tests/request-error-paths.test.js)。
-- **401 三条路径不同**：公共拦截器在业务 401 或 HTTP 401 都警告、清 `authSession`（内存 token、用户缓存与 `/me` TTL 缓存），对当前 `fullPath` 编码后 `router.replace`，缺路径退 `/home`，只在导航进行时合并重复跳转；Promise 仍被拒绝。这不等于 `user.doLogout`（另清 Pinia 用户/标签并 `push('/login')`），也不等于 router 守卫的专用 `meClient`（8 秒，读取原始 Axios `response.data`，异常/非 200 业务码转 `null`，守卫按未登录处理；有效用户缓存 60 秒）。见 [`request.js`](../frontend/src/api/request.js#L41-L50)、[`authSession.ts`](../frontend/src/utils/authSession.ts#L101-L112)、[`router-guard`](../frontend/tests/router-guard.test.js)、[`user-store`](../frontend/tests/user-store.test.js)。
+- **错误路径**：fulfilled 的非成功业务码用包络 `msg`（否则 `请求失败`）构造 `new Error` 并拒绝，401/403/404/500 有特定提示；Axios rejected 分支始终拒绝**原始 error 对象**，按 HTTP 状态（401/403/404/408/500/502/503、其余取 `data?.msg` 或状态码）或无响应（`ECONNABORTED` 超时、有 request 无 response 为网络错误、两者均无为配置错误）提示。不要把 HTTP `data.msg` 和业务 Error 的 `message` 统一承诺给调用端。见 [`request.js` 两类响应拦截器](https://github.com/zhangjszs/-weibo-sentiment-analysis/blob/df989ea/frontend/src/api/request.js#L82-L167) 与 [`request-error-paths`](../frontend/tests/request-error-paths.test.js)。
+- **401 三条路径不同**：公共拦截器在业务 401 或 HTTP 401 都警告、清 `authSession`（内存 token、用户缓存与 `/me` TTL 缓存），对当前 `fullPath` 编码后 `router.replace`，缺路径退 `/home`，只在导航进行时合并重复跳转；Promise 仍被拒绝。这不等于 `user.doLogout`（另清 Pinia 用户/标签并 `push('/login')`），也不等于 router 守卫的专用 `meClient`（8 秒，读取原始 Axios `response.data`，异常/非 200 业务码转 `null`，守卫按未登录处理；有效用户缓存 60 秒）。见 [`request.js`](https://github.com/zhangjszs/-weibo-sentiment-analysis/blob/df989ea/frontend/src/api/request.js#L41-L50)、[`authSession.ts`](../frontend/src/utils/authSession.ts#L101-L112)、[`router-guard`](../frontend/tests/router-guard.test.js)、[`user-store`](../frontend/tests/user-store.test.js)。
 
 | 扩展 config 字段 | 写入方 | 读取/作用 |
 |---|---|---|
@@ -269,7 +269,7 @@ export interface UserState {
 
 | 时点 | 源码职责与可发出的请求 |
 |---|---|
-| 入口依赖求值 | [`main.js` 的入口导入](../frontend/src/main.js#L19-L24) 加载 App 与 router。App 的静态依赖经 [user store](../frontend/src/stores/user.js#L1-L20)、auth 包装及桶加载公共请求。原 [`request.js`](../frontend/src/api/request.js#L32-L84) 在顶层创建实例、注册拦截器，导航读取留在 401 回调。router 顶层创建 router 与 `meClient`、注册守卫，页面组件为懒加载。这里没有发送公共请求，也没有执行守卫。 |
+| 入口依赖求值 | [`main.js` 的入口导入](../frontend/src/main.js#L19-L24) 加载 App 与 router。App 的静态依赖经 [user store](../frontend/src/stores/user.js#L1-L20)、auth 包装及桶加载公共请求。原 [`request.js`](https://github.com/zhangjszs/-weibo-sentiment-analysis/blob/df989ea/frontend/src/api/request.js#L32-L84) 在顶层创建实例、注册拦截器，导航读取留在 401 回调。router 顶层创建 router 与 `meClient`、注册守卫，页面组件为懒加载。这里没有发送公共请求，也没有执行守卫。 |
 | Pinia 安装之后、router 安装之前 | 在 [`main.js` 的组合点](../frontend/src/main.js#L24-L28) 同步配置一次导航能力。回调每次从 `router.currentRoute.value` 读取当前路径，`replace` 委托真实 router 并返回原 Promise。配置调用本身不读路径、不导航。 |
 | 安装 router | 锁内 Vue Router 的 `install(app)` 在浏览器首次安装时调用 `push(routerHistory.location)` 发起初始导航。[`beforeEach`](../frontend/src/router/index.js#L205-L247) 放行公开路由，受保护路由先读 TTL 缓存，未命中才通过 [独立 `meClient`](../frontend/src/router/index.js#L173-L199) 调 `/api/auth/me`。认证失败由守卫处理，公共实例的 401 回调不参与。 |
 | 挂载及组件生命周期 | [`main.js`](../frontend/src/main.js#L26-L38) 在安装 router 和 Element Plus 后调用 `mount`。[`App.vue`](../frontend/src/App.vue#L7-L20) 的 setup 创建 store，`onMounted` 才调用 [`initAuth`](../frontend/src/stores/user.js#L68-L102)。后者先用公共实例调用 `checkSession`，认证成功再尝试 `extendSession`，随后用公共实例调用 `getUserInfo`。登录、注册、登出和已挂载页面的请求也在入口装配之后。守卫的异步导航与挂载后的请求可以交错，无需等待 `router.isReady()` 再接线。 |
@@ -340,3 +340,10 @@ export async function negative() {
 ```
 
 后续生产切片的文件边界为 `request.js` 改名为 `request.ts`、[`main.js`](../frontend/src/main.js)、[`tsconfig.json`](../frontend/tsconfig.json)，以及改用显式导航装配并更新 import 的 [request-error-paths](../frontend/tests/request-error-paths.test.js)、[request-loading](../frontend/tests/request-loading.test.js)、[response-envelope](../frontend/tests/response-envelope.test.js)。当前桶和首页均用省略后缀的路径。保持 auth/router/store/SFC、认证权限模型、包络来源、会话缓存、CI 和依赖在这次验证的范围之外。
+
+### 9.5 公共请求实例 TypeScript 实施证据（#157，2026-11-29）
+
+- **落盘文件**：[`frontend/src/api/request.ts`](../frontend/src/api/request.ts)（原地替换原 `request.js`，无 JS shim）、[`frontend/src/main.js`](../frontend/src/main.js)（在 `app.use(createPinia())` 后、`app.use(router)` 前同步调用 `configureRequestNavigation`）、[`frontend/tsconfig.json`](../frontend/tsconfig.json)（`include` 增至 8 项）、以及三份请求测试（[`request-error-paths.test.js`](../frontend/tests/request-error-paths.test.js)、[`request-loading.test.js`](../frontend/tests/request-loading.test.js)、[`response-envelope.test.js`](../frontend/tests/response-envelope.test.js)）。
+- **未装配诊断**：若绕过入口在未装配状态下触发业务 401 或 HTTP 401，拦截器继续提示过期、执行 `clearSessionState()`、保留业务 `new Error` 或 HTTP 原始 `error` 拒绝身份，通过 `console.error` 输出接线诊断且不置 `redirectingToLogin = true`，后续装配后再次 401 可正常导航（由 `request-error-paths.test.js` 2 个新增用例锁定）。
+- **门禁与探针**：`npm run typecheck` 与 `tsc --noEmit --listFiles` 均退出 0，生产列表恰为 8 TS / 0 JS 或 Vue（新增仅 `src/api/request.ts`，项目内唯一 TS 依赖 `../utils/authSession`），无新增显式 `any` 或抑制注释；仓库外正例探针退出 0，负例探针退出 2（`TS2322` 可选 `data`、`TS2739` 包络非 `AxiosResponse`）。
+- **D-040 与全量门禁**：`tsc` 转译并经 `.prettierrc.json` 规范化后与原 `request.js` 对照，除导航注入与未装配诊断外，仅有 2 处等价类型收窄（`shouldShowLoading = !config.hideLoading && loadingOptions`、`const config = response.config`），其余请求/响应/错误处理逻辑零差异。定向 5 套 55 例、全量 47 文件 / 325 例（0 skip）、`lint`、`format:check`、`build`、`check:bundle`（入口 JS 279,501 B / CSS 81,228 B）及浏览器基线/迁移对照冒烟（`/login?seed=1` 仅 `/api/session/check`，`/home?seed=1` 另含守卫 `/api/auth/me`，提示文案与解码跳转目标完全一致，0 pageerror）全部通过。
