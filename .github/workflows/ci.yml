@@ -11,12 +11,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # --- Fast backend gate: lint + unit/api tests (no external services) ---
   backend-fast:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # #50：文档死链门禁——README/docs 中反引号引用的文件路径必须存在。
       # 纯标准库脚本，无需项目依赖；放 CI 而非 pre-commit：CI 对每次
@@ -25,7 +30,7 @@ jobs:
         run: python3 scripts/check_documented_paths.py
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -96,10 +101,12 @@ jobs:
   frontend-fast:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '20'
           cache: 'npm'
@@ -163,10 +170,12 @@ jobs:
           --health-retries=3
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -195,8 +204,9 @@ jobs:
           DB_NAME: weibo_test
         run: |
           # 冻结 SQL 建表（迁移链 baseline 为空，不建核心表），再跑迁移验证链健康
-          sed 's/`wb`/`weibo_test`/g' docs/database/init_database.sql | mysql -h 127.0.0.1 -u root -proot
+          mysql -h 127.0.0.1 -u root -proot weibo_test < docs/database/init_database.sql
           alembic upgrade head
+          test "$(mysql -h 127.0.0.1 -u root -proot weibo_test -Nse 'SELECT COUNT(*) FROM user')" = 0
 
       - name: Integration tests
         env:
@@ -224,9 +234,12 @@ jobs:
             --cov=src --cov-report=term-missing:skip-covered \
             --cov-report=xml:coverage-integration.xml --cov-fail-under=0
 
+      - name: Verify isolated legacy MySQL Compose volume upgrade
+        run: python scripts/verify_compose_mysql_legacy_volume.py
+
       - name: Upload integration coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: integration-coverage
           path: coverage-integration.xml
@@ -236,10 +249,12 @@ jobs:
   rust-core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
           cache: 'pip'

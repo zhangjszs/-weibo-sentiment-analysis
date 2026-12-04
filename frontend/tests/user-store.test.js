@@ -226,7 +226,10 @@ describe('doLogout (#127)', () => {
   it('重置工作区 tabs（#20）：仅保留首页并清 localStorage', async () => {
     const tabs = useTabsStore()
     tabs.addTab({ name: 'Analysis', path: '/analysis', meta: { title: '分析' } })
+    tabs.setActiveTab('Home')
+    tabs.addTab({ name: 'Analysis', path: '/analysis?reopen=1' })
     expect(tabs.tabs.map((tab) => tab.name)).toEqual(['Home', 'Analysis'])
+    expect(tabs.activeTab).toBe('Analysis')
     logout.mockResolvedValue({ code: 200 })
     const store = useUserStore()
 

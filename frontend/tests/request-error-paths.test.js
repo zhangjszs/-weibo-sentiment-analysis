@@ -16,12 +16,8 @@ vi.mock('element-plus', () => ({
   ElLoading: { service: vi.fn(() => ({ close: vi.fn() })) },
 }))
 
-vi.mock('@/router', () => ({
-  default: { currentRoute: routeState, replace: replaceMock },
-}))
-
 import { ElMessage } from 'element-plus'
-import request from '@/api/request.js'
+import request, { configureRequestNavigation } from '@/api/request'
 import {
   AUTH_TOKEN_KEY,
   USER_CACHE_KEY,
@@ -67,6 +63,11 @@ const settle = (promise) => promise.catch((error) => error)
 beforeEach(() => {
   vi.clearAllMocks()
   routeState.value = { fullPath: '/home' }
+  replaceMock.mockImplementation(() => Promise.resolve())
+  configureRequestNavigation({
+    getFullPath: () => routeState.value?.fullPath,
+    replace: (target) => replaceMock(target),
+  })
 })
 
 afterEach(async () => {
@@ -363,5 +364,59 @@ describe('无响应错误分支', () => {
 
     expect(error).toBe(original)
     expect(ElMessage.error).toHaveBeenCalledWith('请求配置错误')
+  })
+})
+
+describe('未装配导航时的 401 诊断与装配后恢复 (#157)', () => {
+  it.each([
+    ['业务码 401', 'business'],
+    ['HTTP 401', 'http'],
+  ])('%s：记诊断、清态、保拒绝身份且不占用去重标记，装配后可正常跳转', async (_label, mode) => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = { id: 9, username: 'unwired-user' }
+    const original = httpError(401, { msg: 'HTTP 未登录' })
+    setAuthToken('unwired-token')
+    setCachedUser(user)
+    localStorage.setItem(AUTH_TOKEN_KEY, 'legacy-unwired')
+    setCachedCurrentUser(user)
+    configureRequestNavigation(null)
+
+    try {
+      const error = await settle(
+        mode === 'business'
+          ? request.get('/api/x', { adapter: okAdapter({ code: 401, msg: '业务未登录' }) })
+          : request.get('/api/x', { adapter: rejectAdapter(original) })
+      )
+
+      if (mode === 'business') {
+        expect(error).toBeInstanceOf(Error)
+        expect(error.message).toBe('业务未登录')
+      } else {
+        expect(error).toBe(original)
+      }
+      expect(ElMessage.warning).toHaveBeenCalledWith('登录已过期，请重新登录')
+      expect(consoleSpy).toHaveBeenCalledTimes(1)
+      expect(consoleSpy.mock.calls[0][0]).toContain('导航尚未装配')
+      expect(replaceMock).not.toHaveBeenCalled()
+      expect(getAuthToken()).toBe('')
+      expect(localStorage.getItem(USER_CACHE_KEY)).toBeNull()
+      expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
+      expect(getCachedCurrentUser(60_000)).toBeNull()
+
+      // 随后装配导航：下一次 401 应能正常跳转（证明此前未设置去重占用标记）
+      routeState.value = { fullPath: '/analysis?tab=2' }
+      configureRequestNavigation({
+        getFullPath: () => routeState.value?.fullPath,
+        replace: (target) => replaceMock(target),
+      })
+      await settle(
+        request.get('/api/after', { adapter: okAdapter({ code: 401, msg: '再次过期' }) })
+      )
+      expect(replaceMock).toHaveBeenCalledTimes(1)
+      expect(replaceMock).toHaveBeenCalledWith('/login?redirect=%2Fanalysis%3Ftab%3D2')
+    } finally {
+      consoleSpy.mockRestore()
+      clearSessionState()
+    }
   })
 })

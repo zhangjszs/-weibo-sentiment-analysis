@@ -1,0 +1,25 @@
+'area:backend':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/**'
+          - 'tests/**'
+          - 'requirements/**'
+          - 'rust/**'
+'area:frontend':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'frontend/**'
+'area:infra':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'Dockerfile'
+          - '**/Dockerfile'
+          - 'docker-compose*.yml'
+          - 'compose*.yml'
+'type:docs':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - 'README.md'
+          - 'AGENTS.md'
