@@ -108,13 +108,26 @@ const harness = {
 
 let consoleErrorSpy
 
+// Keep the 60 ticks of the 2-second stats animation independent of worker speed.
+// Leave the existing refresh tests in control of when their 5-second timer fires.
+const finishView = async (wrapper) => {
+  try {
+    await vi.advanceTimersByTimeAsync(2000)
+  } finally {
+    wrapper.unmount()
+  }
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+
   vi.clearAllMocks()
   setActivePinia(createPinia())
   consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   consoleErrorSpy.mockRestore()
 })
 
@@ -133,7 +146,7 @@ describe('BigScreen 视图加载/错误态（#62 U-1）', () => {
       expect(wrapper.find('.screen-loading').exists()).toBe(false)
       expect(wrapper.text()).toContain('预警A')
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -158,7 +171,7 @@ describe('BigScreen 视图加载/错误态（#62 U-1）', () => {
       expect(wrapper.text()).toContain('预警A')
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -174,14 +187,13 @@ describe('BigScreen 视图加载/错误态（#62 U-1）', () => {
       expect(wrapper.text()).toContain('预警A')
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
   it('自动刷新失败时在对应面板显示错误态与重试按钮', async () => {
     mockAllSuccess()
     getBigScreenHotTopics.mockRejectedValue(new Error('boom'))
-    vi.useFakeTimers()
     const wrapper = mountView()
     try {
       await vi.advanceTimersByTimeAsync(0)
@@ -195,8 +207,7 @@ describe('BigScreen 视图加载/错误态（#62 U-1）', () => {
       expect(wrapper.find('.panel-error .el-button').exists()).toBe(true)
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
-      vi.useRealTimers()
+      await finishView(wrapper)
     }
   })
 })
@@ -211,7 +222,7 @@ describe('useBigScreen 失败态（#62 U-1）', () => {
       expect(wrapper.vm.loading).toBe(false)
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -233,7 +244,7 @@ describe('useBigScreen 失败态（#62 U-1）', () => {
       expect(wrapper.vm.hotTopics).toEqual([TOPIC])
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -254,7 +265,7 @@ describe('useBigScreen 失败态（#62 U-1）', () => {
       expect(wrapper.vm.panelErrors.topics).toBeTruthy()
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -285,7 +296,7 @@ describe('useBigScreen 失败态（#62 U-1）', () => {
       expect(wrapper.vm.hotTopics).toEqual([{ name: '话题B', percent: 60, heat: 200 }])
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -304,7 +315,7 @@ describe('useBigScreen 失败态（#62 U-1）', () => {
       await wrapper.vm.refreshPanels()
       expect(wrapper.vm.panelErrors.stats).toBeTruthy()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 })

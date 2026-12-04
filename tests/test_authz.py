@@ -5,7 +5,15 @@ import pytest
 from flask import Flask, request
 
 from config.settings import Config
-from utils.authz import admin_required
+from utils.authz import admin_required, is_admin_user
+
+
+@pytest.mark.parametrize("username", ["Admin", "ADMIN", " admin", "admin ", None])
+def test_admin_allowlist_only_grants_the_exact_stored_username(monkeypatch, username):
+    monkeypatch.setattr(Config, "ADMIN_USERS", {"admin"})
+
+    assert is_admin_user({"username": "admin"}) is True
+    assert is_admin_user({"username": username}) is False
 
 
 def test_admin_required_blocks_when_not_admin(monkeypatch):

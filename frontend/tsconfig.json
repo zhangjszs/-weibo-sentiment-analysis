@@ -19,6 +19,7 @@
     "src/utils/chinaMap.ts",
     "src/utils/authSession.ts",
     "src/utils/index.ts",
-    "src/plugins/elementPlus.ts"
+    "src/plugins/elementPlus.ts",
+    "src/api/request.ts"
   ]
 }

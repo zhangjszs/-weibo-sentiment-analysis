@@ -683,3 +683,53 @@ def test_notification_dispatch_offline_is_failure(ws_service, monkeypatch):
     success, reason = ChannelMixin()._send_websocket(message)
     assert success is False
     assert reason
+
+
+def test_reconnect_requires_authentication_and_restores_local_delivery(
+    app, socketio, authed_client, ws_service
+):
+    message = create_message(MessageType.NOTIFICATION, title="Test notification")
+    authed_client.disconnect()
+    assert ws_service.send_to_user("u1", message) is False
+
+    reconnected = socketio.test_client(app)
+    reconnected.get_received()
+    try:
+        assert reconnected.emit(
+            "subscribe", {"type": "keyword", "target": "AI"}, callback=True
+        ) is False
+        assert ws_service.send_to_user("u1", message) is False
+        reconnected.get_received()
+
+        with patch(
+            "services.websocket_service.verify_token",
+            return_value={"user_id": "u1", "username": "alice"},
+        ):
+            assert reconnected.emit(
+                "authenticate", {"token": "valid-token"}, callback=True
+            ) is True
+        assert reconnected.emit(
+            "subscribe", {"type": "keyword", "target": "AI"}, callback=True
+        ) is True
+        reconnected.get_received()
+        assert ws_service.send_to_user("u1", message) is True
+        delivered = reconnected.get_received()
+        assert len(delivered) == 1
+        assert delivered[0]["args"]["data"] == message.data
+    finally:
+        reconnected.disconnect()
+
+
+def test_local_delivery_does_not_claim_visibility_across_workers(
+    authed_client, ws_service
+):
+    second_app = Flask("another_worker")
+    second_app.config["TESTING"] = True
+    other_worker = WebSocketService()
+    other_worker.init_app(second_app)
+    message = create_message(MessageType.NOTIFICATION)
+
+    assert other_worker.send_to_user("u1", message) is False
+    assert authed_client.get_received() == []
+    assert ws_service.send_to_user("u1", message) is True
+    assert any(event["name"] == "message" for event in authed_client.get_received())

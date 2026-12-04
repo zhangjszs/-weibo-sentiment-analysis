@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 /**
@@ -44,6 +44,11 @@ const mountWithRouter = (component) =>
       plugins: [router],
     },
   })
+
+beforeAll(async () => {
+  await router.push('/404')
+  await router.isReady()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()

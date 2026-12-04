@@ -13,15 +13,9 @@ vi.mock('element-plus', () => ({
 }))
 
 const replaceMock = vi.fn(() => Promise.resolve())
-vi.mock('@/router', () => ({
-  default: {
-    currentRoute: { value: { fullPath: '/home' } },
-    replace: (...args) => replaceMock(...args),
-  },
-}))
 
 import { ElLoading } from 'element-plus'
-import request from '@/api/request.js'
+import request, { configureRequestNavigation } from '@/api/request'
 
 // adapter 必须回填 axios 传入的合并 config（内置 xhr/http adapter 的行为），
 // 否则拦截器读不到 _loadingShown 标记，hide 分支不会执行。
@@ -41,6 +35,10 @@ const lastClose = () => ElLoading.service.mock.results.at(-1).value.close
 
 beforeEach(() => {
   vi.clearAllMocks()
+  configureRequestNavigation({
+    getFullPath: () => '/home',
+    replace: (...args) => replaceMock(...args),
+  })
 })
 
 describe('loading 触发条件 (#19)', () => {
