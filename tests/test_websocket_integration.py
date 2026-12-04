@@ -245,18 +245,18 @@ class TestAuthenticate:
 class TestSubscribe:
     """subscribe 处理器"""
 
-    def test_success_emits_subscribed_and_joins_room(self, connected_client, ws_service):
-        connected_client.emit("subscribe", {"type": "keyword", "target": "AI"})
-        received = connected_client.get_received()
+    def test_success_emits_subscribed_and_joins_room(self, authed_client, ws_service):
+        authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+        received = authed_client.get_received()
         sub = next(r for r in received if r["name"] == "subscribed")
         assert sub["args"][0]["room"] == "keyword:AI"
         conn = ws_service.connections[_sid_of(ws_service)]
         assert "keyword:AI" in conn.rooms
 
-    def test_default_room_type_is_keyword(self, connected_client):
+    def test_default_room_type_is_keyword(self, authed_client):
         """未传 type → 默认 'keyword'"""
-        connected_client.emit("subscribe", {"target": "AI"})
-        received = connected_client.get_received()
+        authed_client.emit("subscribe", {"target": "AI"})
+        received = authed_client.get_received()
         assert any(r["name"] == "subscribed" for r in received)
 
     def test_missing_target_emits_error(self, connected_client):
@@ -319,13 +319,13 @@ class TestUnsubscribe:
     """unsubscribe 处理器"""
 
     def test_success_emits_unsubscribed_and_leaves_room(
-        self, connected_client, ws_service
+        self, authed_client, ws_service
     ):
-        connected_client.emit("subscribe", {"type": "keyword", "target": "AI"})
-        connected_client.get_received()
+        authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+        authed_client.get_received()
 
-        connected_client.emit("unsubscribe", {"type": "keyword", "target": "AI"})
-        received = connected_client.get_received()
+        authed_client.emit("unsubscribe", {"type": "keyword", "target": "AI"})
+        received = authed_client.get_received()
         assert any(r["name"] == "unsubscribed" for r in received)
         conn = ws_service.connections[_sid_of(ws_service)]
         assert "keyword:AI" not in conn.rooms
@@ -363,11 +363,11 @@ class TestPingAndRooms:
         pong = next(r for r in received if r["name"] == "pong")
         assert "timestamp" in pong["args"][0]
 
-    def test_get_rooms_returns_subscribed_rooms(self, connected_client, ws_service):
-        connected_client.emit("subscribe", {"type": "keyword", "target": "AI"})
-        connected_client.get_received()
+    def test_get_rooms_returns_subscribed_rooms(self, authed_client, ws_service):
+        authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+        authed_client.get_received()
 
-        result = connected_client.emit("get_rooms", callback=True)
+        result = authed_client.emit("get_rooms", callback=True)
         assert "rooms" in result
         assert "keyword:AI" in result["rooms"]
 
@@ -390,25 +390,25 @@ class TestSendMethods:
         received = authed_client.get_received()
         assert any(r["name"] == "message" for r in received)
 
-    def test_send_to_user_unknown_user_returns_true_no_delivery(
+    def test_send_to_user_unknown_user_returns_false_no_delivery(
         self, connected_client, ws_service
     ):
-        """目标房间无客户端时 emit 仍成功（返回 True），但无人收到"""
+        """目标房间无客户端时，不应报告发送成功。"""
         msg = create_message(MessageType.NOTIFICATION, title="hi")
-        assert ws_service.send_to_user("nobody", msg) is True
+        assert ws_service.send_to_user("nobody", msg) is False
         assert not any(
             r["name"] == "message" for r in connected_client.get_received()
         )
 
     def test_send_to_room_delivers_to_subscribed_client(
-        self, connected_client, ws_service
+        self, authed_client, ws_service
     ):
-        connected_client.emit("subscribe", {"type": "keyword", "target": "AI"})
-        connected_client.get_received()
+        authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+        authed_client.get_received()
 
         msg = create_message(MessageType.ALERT, title="alert")
         assert ws_service.send_to_room(RoomType.KEYWORD, "AI", msg) is True
-        assert any(r["name"] == "message" for r in connected_client.get_received())
+        assert any(r["name"] == "message" for r in authed_client.get_received())
 
     def test_broadcast_reaches_all_clients(
         self, connected_client, socketio, app, ws_service
@@ -438,12 +438,12 @@ class TestSendMethods:
         # 未排除的客户端应收到
         assert any(r["name"] == "message" for r in client2.get_received())
 
-    def test_send_to_user_returns_false_on_emit_error(self, ws_service):
+    def test_send_to_user_returns_false_on_emit_error(self, authed_client, ws_service):
         msg = create_message(MessageType.SYSTEM)
         with patch.object(ws_service.socketio, "emit", side_effect=Exception("boom")):
             assert ws_service.send_to_user("u1", msg) is False
 
-    def test_send_to_room_returns_false_on_emit_error(self, ws_service):
+    def test_send_to_room_returns_false_on_emit_error(self, authed_client, ws_service):
         msg = create_message(MessageType.SYSTEM)
         with patch.object(ws_service.socketio, "emit", side_effect=Exception("boom")):
             assert ws_service.send_to_room(RoomType.USER, "u1", msg) is False
@@ -470,19 +470,19 @@ class TestAlertDispatch:
         )
         assert any(r["name"] == "message" for r in authed_client.get_received())
 
-    def test_send_alert_to_keyword(self, connected_client, ws_service):
-        connected_client.emit("subscribe", {"type": "keyword", "target": "AI"})
-        connected_client.get_received()
+    def test_send_alert_to_keyword(self, authed_client, ws_service):
+        authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+        authed_client.get_received()
 
         assert (
             ws_service.send_alert({"title": "t", "message": "m"}, keyword="AI")
             is True
         )
-        assert any(r["name"] == "message" for r in connected_client.get_received())
+        assert any(r["name"] == "message" for r in authed_client.get_received())
 
-    def test_send_alert_broadcast_when_no_target(self, connected_client, ws_service):
+    def test_send_alert_broadcast_when_no_target(self, authed_client, ws_service):
         assert ws_service.send_alert({"title": "t", "message": "m"}) is True
-        assert any(r["name"] == "message" for r in connected_client.get_received())
+        assert any(r["name"] == "message" for r in authed_client.get_received())
 
     def test_send_alert_message_fields(self, authed_client, ws_service):
         """send_alert 构造的 WebSocketMessage 应含 level/title/content/data"""
@@ -620,3 +620,116 @@ def test_notification_dispatch_delivers_only_to_owner(
     assert ChannelMixin()._send_websocket(message) == (True, "")
     assert [event["name"] for event in authed_client.get_received()] == ["message"]
     assert other.get_received() == []
+
+
+@pytest.mark.parametrize("room_type", ["keyword", "global", "system"])
+def test_anonymous_room_subscription_rejected(connected_client, room_type):
+    assert connected_client.emit(
+        "subscribe", {"type": room_type, "target": "test"}, callback=True
+    ) is False
+    assert any(
+        event["name"] == "subscribe_error"
+        for event in connected_client.get_received()
+    )
+
+
+def test_alert_broadcast_only_authenticated(app, socketio, authed_client, ws_service):
+    anonymous = socketio.test_client(app)
+    anonymous.get_received()
+    assert ws_service.send_alert({"title": "test"}) is True
+    assert any(event["name"] == "message" for event in authed_client.get_received())
+    assert anonymous.get_received() == []
+    authed_client.disconnect()
+    assert ws_service.send_alert({"title": "test"}) is False
+    assert anonymous.get_received() == []
+
+
+def test_unsubscribed_or_disconnected_user_is_not_delivered(authed_client, ws_service):
+    msg = create_message(MessageType.NOTIFICATION)
+    authed_client.emit("unsubscribe", {"type": "user", "target": "u1"})
+    authed_client.get_received()
+    assert ws_service.send_to_user("u1", msg) is False
+    authed_client.disconnect()
+    assert ws_service.send_to_user("u1", msg) is False
+
+
+def test_keyword_alert_not_delivered_to_anonymous(
+    app, socketio, authed_client, ws_service
+):
+    anonymous = socketio.test_client(app)
+    anonymous.get_received()
+    assert anonymous.emit(
+        "subscribe", {"type": "keyword", "target": "AI"}, callback=True
+    ) is False
+    anonymous.get_received()
+    authed_client.emit("subscribe", {"type": "keyword", "target": "AI"})
+    authed_client.get_received()
+    assert ws_service.send_alert({"title": "test"}, keyword="AI") is True
+    assert any(event["name"] == "message" for event in authed_client.get_received())
+    assert anonymous.get_received() == []
+
+
+def test_notification_dispatch_offline_is_failure(ws_service, monkeypatch):
+    from services import websocket_service as websocket_module
+    from services.notifications.channels import ChannelMixin
+
+    monkeypatch.setattr(websocket_module, "websocket_service", ws_service)
+    message = SimpleNamespace(
+        recipient=SimpleNamespace(user_id="offline"),
+        subject="Private notice",
+        content="Test notification",
+        level=SimpleNamespace(value="info"),
+    )
+    success, reason = ChannelMixin()._send_websocket(message)
+    assert success is False
+    assert reason
+
+
+def test_reconnect_requires_authentication_and_restores_local_delivery(
+    app, socketio, authed_client, ws_service
+):
+    message = create_message(MessageType.NOTIFICATION, title="Test notification")
+    authed_client.disconnect()
+    assert ws_service.send_to_user("u1", message) is False
+
+    reconnected = socketio.test_client(app)
+    reconnected.get_received()
+    try:
+        assert reconnected.emit(
+            "subscribe", {"type": "keyword", "target": "AI"}, callback=True
+        ) is False
+        assert ws_service.send_to_user("u1", message) is False
+        reconnected.get_received()
+
+        with patch(
+            "services.websocket_service.verify_token",
+            return_value={"user_id": "u1", "username": "alice"},
+        ):
+            assert reconnected.emit(
+                "authenticate", {"token": "valid-token"}, callback=True
+            ) is True
+        assert reconnected.emit(
+            "subscribe", {"type": "keyword", "target": "AI"}, callback=True
+        ) is True
+        reconnected.get_received()
+        assert ws_service.send_to_user("u1", message) is True
+        delivered = reconnected.get_received()
+        assert len(delivered) == 1
+        assert delivered[0]["args"]["data"] == message.data
+    finally:
+        reconnected.disconnect()
+
+
+def test_local_delivery_does_not_claim_visibility_across_workers(
+    authed_client, ws_service
+):
+    second_app = Flask("another_worker")
+    second_app.config["TESTING"] = True
+    other_worker = WebSocketService()
+    other_worker.init_app(second_app)
+    message = create_message(MessageType.NOTIFICATION)
+
+    assert other_worker.send_to_user("u1", message) is False
+    assert authed_client.get_received() == []
+    assert ws_service.send_to_user("u1", message) is True
+    assert any(event["name"] == "message" for event in authed_client.get_received())
