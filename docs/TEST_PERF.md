@@ -616,4 +616,44 @@ try {
 }
 ```
 
+#### 2026-11-29 · #143 覆盖集合确定性与 `startOffset=0` 双漂移根因修复
+
+基线 `80408d0`，Node 26.13.1、npm 11.20.0、Vitest 与 `@vitest/coverage-v8` 3.2.7，锁 `frontend/package-lock.json` SHA-256 为 `28c721d730dd57aee98d23112de1eda8fe0b3dfe0ab9e1ced295b90716837c4d`。默认 `forks`、`isolate: true`，测试进程使用 `NODE_OPTIONS=--no-webstorage`（不改调度、隔离或覆盖配置）。
+
+**第一级取证（修复前同锁基线）**：
+
+- 模块加载路径：静态导入 `src/api/auth.js` 经 `src/stores/user.js:3`（被 `App.vue:11`、`Header.vue:127`、`Sidebar.vue:53`、`Login.vue:63`、`Profile.vue:150` 导入）与 `Register.vue:70`，再经 `src/api/auth.js:1` → `src/api/index.js` → `src/api/request.js:3` → `src/router/index.js` 闭合。
+- 工厂 mock 替换：`frontend/tests/login-journey.test.js:24` 与 `frontend/tests/user-store.test.js:20` 原使用 `vi.mock('@/api/auth', () => ({...}))` 整体替换模块，单跑两套件时 `auth.js` 均为 `0 / 0 / 0 / 0`，而 `router-guard`、`profile-loading`、`mobile-single-source`、`tablet-tier` 单跑均为 `17.94 / 100 / 0 / 17.94`。
+- **历史 #138 双漂移的直接根因（本轮现场复现并定位）**：`views-system-user-matrix.test.js`、`icon-registration.test.js`、`views-error-matrix.test.js`、`mobile-single-source.test.js`、`tablet-tier.test.js` 安装真实 `plugins: [router]` 时未先定位到公开路由，触发初始 `/` → `/home` 导航及未 mock 的 `meClient.get('/api/auth/me')` → `ECONNREFUSED` → 重定向 `/login` 并在 worker 退出期异步动态 `import('@/views/auth/Login.vue')` → `stores/user.js` → `src/api/auth.js`。该竞态使 `views-system-user-matrix` / `icon-registration` 产出的 V8 记录携带 **`startOffset: 0`**（其余正常套件为 `209`）。当 `@vitest/coverage-v8@3.2.7` 的 `onFileRead` 将 `startOffset: 0` 的片段排在正常片段之后合并时，`mergeProcessCovs` 丢弃旧 `startOffset` 并由新片段覆写为 `0`，导致 209 字节位移：同 HEAD 5 次默认全量运行中 4 次出现 `auth.js` `38.46 / 100 / 0 / 38.46`（`FNF=4, LH=15`、`FN:11,login` 错位）与 `Login.vue` `100 / 75 / 50 / 100`（`FNF=2, FNH=1, LH=94`、`FN:2,get useUserStore` 错位），1 次出现 `17.94 / 100 / 0 / 17.94` 与 `97.87 / 76.92 / 75 / 97.87`（`All files` Funcs `37.44 ↔ 37.55`）。
+
+**修复措施（仅 `frontend/tests/**`）**：
+
+1. `login-journey.test.js` 与 `user-store.test.js` 在 `vi.mock('@/api/auth', async (importOriginal) => ...)` 中先 `await importOriginal()` 加载真实 `auth.js` 模块，再返回原 6 个 `vi.fn()` mock，不改变任何 mock 行为或断言。
+2. `views-system-user-matrix.test.js`、`icon-registration.test.js`、`views-error-matrix.test.js`、`mobile-single-source.test.js`、`tablet-tier.test.js` 在 `beforeAll` 中显式 `await router.push('/404'); await router.isReady()`，消除无意的未 mock `/api/auth/me` 网络请求与退出期动态导入竞态。
+
+**修复后同锁实测（命令 `NODE_OPTIONS=--no-webstorage npm run test:coverage`，47 files / 323 tests，退出 0；Stmts / Branch / Funcs / Lines，%）**：
+
+| 运行方式 | `src/api/auth.js` | `src/views/auth/Login.vue` | `All files` |
+| --- | --- | --- | --- |
+| 默认全量 1 | 17.94 / 100 / 0 / 17.94 | 97.87 / 76.92 / 75 / 97.87 | 83.75 / 77.40 / 37.55 / 83.75 |
+| 默认全量 2 | 17.94 / 100 / 0 / 17.94 | 97.87 / 76.92 / 75 / 97.87 | 83.75 / 77.40 / 37.55 / 83.75 |
+| 单跑 `login-journey` | 17.94 / 100 / 0 / 17.94 | 97.87 / 76.92 / 75 / 97.87 | 17.89 / 64.51 / 39.47 / 17.89 |
+| 单跑 `user-store` | 17.94 / 100 / 0 / 17.94 | 0 / 100 / 100 / 0 | 2.74 / 66.18 / 58.55 / 2.74 |
+| 单跑 `router-guard` | 17.94 / 100 / 0 / 17.94 | 100 / 100 / 100 / 100 | 20.06 / 68.69 / 34.58 / 20.06 |
+| 单跑 `profile-loading` | 17.94 / 100 / 0 / 17.94 | 0 / 100 / 100 / 0 | 5.29 / 60.39 / 35.97 / 5.29 |
+| 单跑 `mobile-single-source` | 17.94 / 100 / 0 / 17.94 | 0 / 100 / 100 / 0 | 8.47 / 63.95 / 34.81 / 8.47 |
+| 单跑 `tablet-tier` | 17.94 / 100 / 0 / 17.94 | 0 / 100 / 100 / 0 | 12.36 / 54.16 / 27.85 / 12.36 |
+
+结论：连续默认运行 1 与 2 三行四项逐项一致（`diff -u` 退出 0）；6 个单套件中 `auth.js` 覆盖集合完全一致（`17.94 / 100 / 0 / 17.94`，`FNF=6 / LH=7`）；`auth.js` 与 `Login.vue` 的 `startOffset` 恒为 `209`（不再退化为 `0`）。第 4 次追加全量复跑中 `All files` Branch 出现 `77.40 ↔ 77.42`，属 #147 已证实的 `stores/tabs.ts` 合并顺序现象（不在本次工具链改动范围内），不把两次一致外推为永久消除全部 V8 聚合微抖动。
+
 **授权边界**：未设 `coverage.thresholds`、未把覆盖率纳入 CI；两项均需用户明确授权。
+
+#### 2026-12-04 · #143 当前主干上的覆盖报告可重复性复验
+
+代码基线为 `711a340ea6e890fe01e2a61e36d4dfacabbc3afb` 加 #174 原提交 `a33620d`；两者合成无冲突。前端依赖锁 SHA-256 仍为 `28c721d730dd57aee98d23112de1eda8fe0b3dfe0ab9e1ced295b90716837c4d`。上文的历史覆盖数据不变。
+
+- **复现。** Node 24.22.3 下前两次默认全量运行各 47 文件 / 325 用例通过，但 `tabs.ts` 的 LCOV BRF/BRH 为 72/69 与 71/68，`All files` 的 Branch 为 77.42% 与 77.40%。唯一增减的分支记录映到 `addTab` 的第 86 行，原始 V8 半开区间 `[2119,2196)` 计数 18；`auth.js` 和 `Login.vue` 未漂移。
+- **因果对照。** 捕获一次真实全量运行的五个正计数 `addTab` 套件输入（login-journey、router-guard、tabbar-icons、tabs-store、user-store），输入不变、仅改变它们交给现有 V8 reducer 的排列。在 120 种排列中有三种范围形态，出现次数分别为 12、24、84。故执行顺序或阈值不是要修改的对象，报告端的增量归一化顺序才是变量。对两个重复打开页签的断言补强后，页签行为回归更完整，但固定输入回放仍见两种形态，不单独把这两条断言视作修复。
+- **修复。** `npm run test:coverage` 继续使用仓库现有 Vitest 配置和原生 V8 reducer、源码映射与报告器。在报告端分项目与 transform 组、按套件路径稳定交付原始输入；每个原报告只计一次，保留 Vitest 对重复上报的覆盖语义。回归测试用同一 V8 reducer 比较六种到达顺序的原始范围，验证结果一致，并覆盖项目/transform 隔离及重复上报。调度、worker、覆盖文件与阈值未改。
+- **真实执行计数。** 大屏的统计动画原先受实际墙钟影响（一次比较 267 ↔ 272 次）。大屏相关测试改用受控间隔时钟，在卸载前显式推进既有的两秒动画窗口，保留状态、重试、自动刷新等既有行为断言。生产源码不变。
+- **验证结果。** Node 20.20.2（CI 同一主版本）下，连续两次原命令 `npm run test:coverage` 各 48 文件 / 327 用例通过；两次原始 LCOV `cmp` 与完整覆盖率表 `diff` 退出 0。LCOV SHA-256：`e4dc8f82d175276ba843871940b4f4479641b70a69a5e848197557e5ac5d0b8a`。两次 `All files` Stmts / Branch / Funcs / Lines 均为 83.51 / 77.42 / 37.69 / 83.51；`tabs.ts` BRF/BRH 均为 72/69。定向验证、lint、format、typecheck、build 与首屏预算均通过。覆盖率仍为本地报告，现有 CI 及覆盖率阈值未变。

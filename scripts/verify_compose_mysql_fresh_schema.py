@@ -21,18 +21,23 @@ ENV_NAMES = (
     "MYSQL_PASSWORD",
     "REDIS_PASSWORD",
 )
-INDEXES = {
-    "idx_article_content",
-    "idx_comments_len",
-    "idx_created_likes",
+PREVIOUS_HEAD = "f6a7b8c9d0e1"
+TARGET_HEAD = "20261129c166"
+INDEX_DEFINITIONS = {
+    "idx_article_content\tBTREE\t1\tcontent\t100",
+    "idx_comments_len\tBTREE\t1\tcommentsLen\t-",
+    "idx_created_likes\tBTREE\t1\tcreated_at\t-",
+    "idx_created_likes\tBTREE\t2\tlikeNum\t-",
 }
 TYPE_SQL = """
 SELECT DATA_TYPE FROM information_schema.columns
 WHERE table_schema = DATABASE() AND table_name = 'user' AND column_name = 'create_time'
 """
 INDEX_SQL = """
-SELECT DISTINCT INDEX_NAME FROM information_schema.statistics
+SELECT INDEX_NAME, INDEX_TYPE, SEQ_IN_INDEX, COLUMN_NAME, COALESCE(CAST(SUB_PART AS CHAR), '-')
+FROM information_schema.statistics
 WHERE table_schema = DATABASE() AND table_name = 'article'
+  AND INDEX_NAME IN ('idx_article_content', 'idx_comments_len', 'idx_created_likes')
 """
 QUERY = (
     'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 '
@@ -119,11 +124,19 @@ def verify() -> None:
         def migrate(*args: str) -> str:
             return compose("run", "--rm", "--no-deps", "-T", "web", "alembic", *args)
 
+        def assert_current_schema() -> None:
+            if query("SELECT version_num FROM alembic_version") != TARGET_HEAD:
+                raise RuntimeError("MySQL did not reach the approved Alembic head")
+            if query(TYPE_SQL) != "datetime":
+                raise RuntimeError("MySQL is missing the required DATETIME")
+            if set(query(INDEX_SQL).splitlines()) != INDEX_DEFINITIONS:
+                raise RuntimeError("MySQL index kinds, ordered columns or prefixes do not match")
+
         try:
             compose("up", "-d", "--wait", "mysql", "redis")
             if query(TYPE_SQL) != "date" or query("SELECT COUNT(*) FROM `user`") != "0":
                 raise RuntimeError("Expected initialized DATE column and no seeded accounts")
-            if INDEXES & set(query(INDEX_SQL).splitlines()):
+            if query(INDEX_SQL):
                 raise RuntimeError("Expected the frozen initializer to lack the migration indexes")
             query("INSERT INTO `user` (create_time) VALUES ('2020-01-02')")
             print("Fresh Compose initializer verified", flush=True)
@@ -131,17 +144,37 @@ def verify() -> None:
             print("Web runtime image built", flush=True)
             migrate("upgrade", "head")
             heads = [line.split()[0] for line in migrate("heads").splitlines() if line]
-            if len(heads) != 1 or query("SELECT version_num FROM alembic_version") != heads[0]:
-                raise RuntimeError("MySQL schema did not reach exactly one Alembic head")
-            if query(TYPE_SQL) != "datetime" or not INDEXES <= set(query(INDEX_SQL).splitlines()):
-                raise RuntimeError("MySQL is missing the required DATETIME or indexes")
+            if heads != [TARGET_HEAD]:
+                raise RuntimeError("Expected the approved linear Alembic target head")
+            assert_current_schema()
             if query("SELECT create_time FROM `user`") != "2020-01-02 00:00:00":
                 raise RuntimeError("Synthetic date did not survive the migration")
             query("UPDATE `user` SET create_time = '2020-01-02 13:14:15'")
             migrate("upgrade", "head")
             if query("SELECT create_time FROM `user`") != "2020-01-02 13:14:15":
                 raise RuntimeError("DATETIME failed to preserve time of day after a second run")
-            print("Fresh Compose migration verified: Alembic head, DATETIME, and all 3 indexes")
+            print("Fresh Compose: verified Alembic head, DATETIME and all 3 index definitions")
+
+            # Use a separate empty volume, seed exactly the previous released
+            # schema, then restart without deleting volumes before upgrading it.
+            compose("down", "--volumes", "--remove-orphans")
+            compose("up", "-d", "--wait", "mysql", "redis")
+            migrate("upgrade", PREVIOUS_HEAD)
+            if query("SELECT version_num FROM alembic_version") != PREVIOUS_HEAD:
+                raise RuntimeError("Legacy fixture did not reach the previous Alembic head")
+            if query(TYPE_SQL) != "date":
+                raise RuntimeError("Expected DATE on the isolated legacy volume")
+            query("INSERT INTO `user` (create_time) VALUES ('2021-02-03')")
+            compose("down", "--remove-orphans")
+            compose("up", "-d", "--wait", "mysql", "redis")
+            if query("SELECT create_time FROM `user`") != "2021-02-03":
+                raise RuntimeError("Legacy volume did not retain its data before upgrade")
+
+            migrate("upgrade", "head")
+            assert_current_schema()
+            if query("SELECT create_time FROM `user`") != "2021-02-03 00:00:00":
+                raise RuntimeError("Legacy volume did not retain its data after upgrade")
+            print("Legacy Compose: verified preserved volume, Alembic head, DATETIME and indexes")
         finally:
             compose("down", "--volumes", "--remove-orphans")
 

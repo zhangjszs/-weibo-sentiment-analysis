@@ -269,9 +269,6 @@ class Config:
     AUTO_CREATE_DEMO_ADMIN = _parse_bool_env(
         "AUTO_CREATE_DEMO_ADMIN", default=False
     )
-    DEMO_ADMIN_RESET_PASSWORD = _parse_bool_env(
-        "DEMO_ADMIN_RESET_PASSWORD", default=False
-    )
     ENABLE_STARTUP_WARMUP = _parse_bool_env(
         "ENABLE_STARTUP_WARMUP", default=IS_DEVELOPMENT
     )

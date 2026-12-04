@@ -17,14 +17,17 @@ vi.mock('@/router', () => ({
   default: { currentRoute: routeState, replace: replaceMock, push: pushMock },
 }))
 
-vi.mock('@/api/auth', () => ({
-  login: vi.fn(),
-  register: vi.fn(),
-  logout: vi.fn(),
-  checkSession: vi.fn(),
-  extendSession: vi.fn(),
-  getUserInfo: vi.fn(),
-}))
+vi.mock('@/api/auth', async (importOriginal) => {
+  await importOriginal()
+  return {
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    checkSession: vi.fn(),
+    extendSession: vi.fn(),
+    getUserInfo: vi.fn(),
+  }
+})
 
 import { checkSession, extendSession, getUserInfo, logout } from '@/api/auth'
 import { useTabsStore } from '@/stores/tabs'
@@ -223,7 +226,10 @@ describe('doLogout (#127)', () => {
   it('重置工作区 tabs（#20）：仅保留首页并清 localStorage', async () => {
     const tabs = useTabsStore()
     tabs.addTab({ name: 'Analysis', path: '/analysis', meta: { title: '分析' } })
+    tabs.setActiveTab('Home')
+    tabs.addTab({ name: 'Analysis', path: '/analysis?reopen=1' })
     expect(tabs.tabs.map((tab) => tab.name)).toEqual(['Home', 'Analysis'])
+    expect(tabs.activeTab).toBe('Analysis')
     logout.mockResolvedValue({ code: 200 })
     const store = useUserStore()
 

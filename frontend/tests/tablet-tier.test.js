@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick, ref, inject } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -46,6 +46,11 @@ const RouterViewProbe = {
   },
   template: '<div class="rv-probe">{{ t === null ? "none" : t ? "tablet" : "notablet" }}</div>',
 }
+
+beforeAll(async () => {
+  await router.push('/404')
+  await router.isReady()
+})
 
 const mountLayoutWithProbe = async (width) => {
   await setWidth(width)

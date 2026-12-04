@@ -59,14 +59,16 @@
 - `grep -r "database/.*\.sql\|init_database.sql" src` 0 命中（本 README 属 `docs/` 例外）
 - `pytest -m "unit or api" -q` 绿
 - `alembic upgrade head` 在兼容初始化后的 MySQL 空卷可重放；`alembic current` 对照 `alembic heads`。
-- 在同一 MySQL 业务库内只读核对下列查询，预期第一条为 `datetime`，第二条含三个索引名称；仅 `alembic_version` 正确不能替代结构检查。
+- 在同一 MySQL 业务库内只读核对下列查询，预期第一条为 `datetime`，第二条应显示三个 BTREE 索引：`commentsLen` 单列、`(created_at, likeNum)` 复合、`content` 前缀长度 100；仅 `alembic_version` 正确不能替代结构检查。
 
   ```sql
   SELECT DATA_TYPE FROM information_schema.columns
   WHERE table_schema = DATABASE() AND table_name = 'user' AND column_name = 'create_time';
-  SELECT DISTINCT INDEX_NAME FROM information_schema.statistics
+  SELECT INDEX_NAME, INDEX_TYPE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART
+  FROM information_schema.statistics
   WHERE table_schema = DATABASE() AND table_name = 'article'
-    AND INDEX_NAME IN ('idx_comments_len', 'idx_created_likes', 'idx_article_content');
+    AND INDEX_NAME IN ('idx_comments_len', 'idx_created_likes', 'idx_article_content')
+  ORDER BY INDEX_NAME, SEQ_IN_INDEX;
   ```
 
 ## 参考

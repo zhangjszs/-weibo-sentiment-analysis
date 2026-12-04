@@ -52,7 +52,19 @@ const mountView = () =>
 
 let consoleErrorSpy
 
+// Keep the 60 ticks of the 2-second stats animation independent of worker speed.
+// Leave the existing refresh tests in control of when their 5-second timer fires.
+const finishView = async (wrapper) => {
+  try {
+    await vi.advanceTimersByTimeAsync(2000)
+  } finally {
+    wrapper.unmount()
+  }
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+
   vi.clearAllMocks()
   setActivePinia(createPinia())
   mockAllSuccess()
@@ -60,6 +72,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   consoleErrorSpy.mockRestore()
 })
 
@@ -74,7 +87,7 @@ describe('BigScreen 热门话题空态（#78 U-10）', () => {
       expect(wrapper.text()).toContain('暂无话题')
       expect(wrapper.findAll('.topic-item').length).toBe(0)
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -86,7 +99,7 @@ describe('BigScreen 热门话题空态（#78 U-10）', () => {
       expect(wrapper.find('.no-topics').exists()).toBe(false)
       expect(wrapper.text()).toContain('话题A')
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -110,7 +123,7 @@ describe('BigScreen 热门话题空态（#78 U-10）', () => {
       expect(wrapper.text()).toContain('话题A')
       expect(consoleErrorSpy).toHaveBeenCalled()
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 })

@@ -583,7 +583,7 @@ cd frontend && npm ci && npm run build   # 产物在 frontend/dist
 
 ## 贡献与许可
 
-常规改动完成适用验证与自审后，在授权和分支规则允许时直接推送 `main`。需要独立审查、分支规则要求 PR 或无写权限时，按[贡献指南](docs/CONTRIBUTING.md)提交 PR。
+个人维护默认在适用的本地验证或 CI 与自审通过后直接快进推送 `main`，不强制提交 PR 或等待外部 Reviewer。适用的编译、测试、安全扫描与实际 GitHub 技术门禁继续保留；外部贡献或可选 PR 的流程见[贡献指南](docs/CONTRIBUTING.md)。
 
 需要持续跟踪的问题或建议请使用 [GitHub Issues](https://github.com/zhangjszs/-weibo-sentiment-analysis/issues)。
 
