@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 /**
@@ -19,6 +19,11 @@ const mountWithRouter = (component) =>
       plugins: [router],
     },
   })
+
+beforeAll(async () => {
+  await router.push('/404')
+  await router.isReady()
+})
 
 describe('视图挂载矩阵 error 静态页（#75 T-2）', () => {
   it('403.vue：渲染拒绝码与返回按钮', () => {
