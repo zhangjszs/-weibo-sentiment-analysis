@@ -4,6 +4,7 @@ from typing import Any
 
 from config.settings import Config
 from repositories.user_repository import UserRepository
+from utils.authz import is_admin_user
 from utils.jwt_handler import create_token
 from utils.log_sanitizer import SafeLogger
 from utils.login_lockout import (
@@ -58,7 +59,7 @@ class AuthService:
                 "id": user.get("id"),
                 "username": username,
                 "create_time": str(user.get("create_time", "")),
-                "is_admin": bool(Config.ADMIN_USERS and username in Config.ADMIN_USERS),
+                "is_admin": is_admin_user(user),
             },
         }
         logger.info(f"User login success: {username}")

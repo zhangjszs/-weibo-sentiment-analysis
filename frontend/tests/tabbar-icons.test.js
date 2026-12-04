@@ -139,9 +139,18 @@ describe('#55 页签图标持久化往返', () => {
       meta: { title: '内容预测', icon: 'Cpu' },
     })
 
+    store.setActiveTab('Home')
+    store.addTab({
+      name: 'Predict',
+      path: '/predict?mode=changed',
+      meta: { title: '重开不替换原图标', icon: 'Document' },
+    })
+    expect(store.activeTab).toBe('Predict')
+
     const persisted = JSON.parse(localStorage.getItem('weibo_tabs'))
-    const tab = persisted.find((t) => t.name === 'Predict')
-    expect(tab.icon).toBe('Cpu')
+    const predictTabs = persisted.filter((t) => t.name === 'Predict')
+    expect(predictTabs).toHaveLength(1)
+    expect(predictTabs[0]).toMatchObject({ path: '/predict', icon: 'Cpu' })
     // 全量守卫：持久化里不允许出现任何非字符串图标（组件对象序列化即坏）
     for (const t of persisted) {
       expect(typeof t.icon === 'string' || t.icon === null).toBe(true)

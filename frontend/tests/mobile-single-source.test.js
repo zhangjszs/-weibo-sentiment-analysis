@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -63,6 +63,11 @@ const mountLayout = async (width) => {
   await nextTick()
   return wrapper
 }
+
+beforeAll(async () => {
+  await router.push('/404')
+  await router.isReady()
+})
 
 afterEach(async () => {
   await setWidth(DESKTOP_WIDTH)

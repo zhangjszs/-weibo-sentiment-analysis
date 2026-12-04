@@ -21,14 +21,17 @@ import { createPinia, setActivePinia } from 'pinia'
  *    调接口），故不含「校验拦截」用例；成功/失败路径均使用合法表单数据。
  */
 
-vi.mock('@/api/auth', () => ({
-  login: vi.fn(),
-  register: vi.fn(),
-  logout: vi.fn(),
-  checkSession: vi.fn(),
-  extendSession: vi.fn(),
-  getUserInfo: vi.fn(),
-}))
+vi.mock('@/api/auth', async (importOriginal) => {
+  await importOriginal()
+  return {
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    checkSession: vi.fn(),
+    extendSession: vi.fn(),
+    getUserInfo: vi.fn(),
+  }
+})
 
 const meGet = vi.fn()
 vi.mock('axios', () => ({
