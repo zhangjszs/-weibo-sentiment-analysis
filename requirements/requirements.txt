@@ -14,9 +14,9 @@ jieba==0.42.1
 snownlp==0.12.3
 pandas~=2.2.3
 numpy~=2.2.3
-PyMySQL==1.1.1
+PyMySQL==1.2.4
 matplotlib>=3.8.0
-wordcloud==1.9.4
+wordcloud==1.9.6
 pillow>=10.0.0
 
 # Web 框架（Flask 3.1 / SQLAlchemy 2.0）
@@ -38,13 +38,13 @@ circuitbreaker==1.3.2
 pybloom-live==4.0.0
 
 # 其他工具
-python-dotenv==1.0.0
-prometheus-client==0.19.0
+python-dotenv==1.2.4
+prometheus-client==0.26.0
 # 可观测性（OTel，#99；均为轻量纯 Python 包，默认关闭零开销）
-opentelemetry-api==1.45.1
-opentelemetry-sdk==1.45.1
-opentelemetry-exporter-otlp==1.45.1
-opentelemetry-instrumentation-flask==0.66b1
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp==1.45.2
+opentelemetry-instrumentation-flask==0.66b2
 flask-cors>=4.0.0
 gunicorn==22.0.0
 gevent==23.9.1
