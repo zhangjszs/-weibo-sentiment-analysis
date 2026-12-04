@@ -69,6 +69,10 @@ Body:
 - 响应同时会写入 `HttpOnly` 认证 Cookie。
 - `data.token` 仅用于当前页内存态 Bearer 场景，例如 WebSocket 认证；前端不应持久化保存。
 
+WebSocket 连接重建后需要重新认证并恢复非用户房间订阅；匿名连接不能订阅关键词、全局、系统或用户房间。用户房间仍只允许对应身份。
+
+通知接口的投递结果只描述**当前 worker**：`True` 表示有符合条件的本地订阅连接且已提交给 Socket.IO，不是客户端确认；`False` 表示本 worker 无符合条件的连接，或派发失败。当前无跨 worker 消息队列，不能据此判断用户在其他 worker 是否在线。
+
 ### 注册
 ```http
 POST /api/auth/register

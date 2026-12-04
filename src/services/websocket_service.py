@@ -208,6 +208,10 @@ class WebSocketService:
                 ):
                     emit("subscribe_error", {"message": "只能订阅自己的用户房间"})
                     return False
+                # 非用户房间也可能承载预警，不允许匿名订阅。
+                if not conn_info.is_authenticated:
+                    emit("subscribe_error", {"message": "订阅房间需要认证"})
+                    return False
                 join_room(room_name, sid=sid)
                 conn_info.rooms.add(room_name)
 
@@ -262,12 +266,23 @@ class WebSocketService:
         return f"{room_type.value}:{target}"
 
     def send_to_user(self, user_id: str, message: WebSocketMessage) -> bool:
-        """发送消息给指定用户"""
+        """向在线且已订阅的用户发送消息；成功表示提交给 Socket.IO，而非客户端 ACK。"""
         if not self.socketio:
             logger.warning("WebSocket服务未初始化")
             return False
 
         room_name = self._get_room_name(RoomType.USER, user_id)
+        with self._lock:
+            recipients = [
+                sid
+                for sid in self.user_connections.get(user_id, set())
+                if (conn := self.connections.get(sid)) is not None
+                and conn.is_authenticated
+                and conn.user_id == user_id
+                and room_name in conn.rooms
+            ]
+        if not recipients:
+            return False
         try:
             self.socketio.emit("message", message.to_dict(), room=room_name)
             logger.debug(f"发送消息给用户 {user_id}: {message.type.value}")
@@ -280,6 +295,8 @@ class WebSocketService:
         self, room_type: RoomType, target: str, message: WebSocketMessage
     ) -> bool:
         """发送消息给指定房间"""
+        if room_type is RoomType.USER:
+            return self.send_to_user(target, message)
         if not self.socketio:
             logger.warning("WebSocket服务未初始化")
             return False
@@ -303,7 +320,20 @@ class WebSocketService:
 
         try:
             skip_sids = exclude_sids or []
-            self.socketio.emit("message", message.to_dict(), skip_sid=skip_sids)
+            if message.type is MessageType.ALERT:
+                # 按已认证 SID 快照单独发送，防止新连接在广播时收到预警。
+                with self._lock:
+                    recipients = [
+                        sid
+                        for sid, conn in self.connections.items()
+                        if conn.is_authenticated and sid not in skip_sids
+                    ]
+                if not recipients:
+                    return False
+                for sid in recipients:
+                    self.socketio.emit("message", message.to_dict(), to=sid)
+            else:
+                self.socketio.emit("message", message.to_dict(), skip_sid=skip_sids)
             logger.info(f"广播消息: {message.type.value}")
             return True
         except Exception as e:
