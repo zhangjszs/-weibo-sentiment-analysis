@@ -197,9 +197,11 @@ DB_NAME=wb
 SECRET_KEY=
 JWT_SECRET_KEY=
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-# production / staging 必须填写可信管理员用户名，大小写与数据库记录一致
+# production / staging 必须填写可信管理员用户名（逗号分隔），大小写与数据库记录一致
 ADMIN_USERS=
 ```
+
+升级提示：旧默认值 `admin` 已移除，必须显式设置 `ADMIN_USERS`。授权继续使用数据库中已确认可信的精确用户名；不得仅凭大小写或首尾空白等价关系，将既有普通账户提升为管理员。公开注册会拒绝与保留名仅大小写或两端空白不同的名称，但这不赋予任何账户管理员权限。
 
 安全建议：
 
