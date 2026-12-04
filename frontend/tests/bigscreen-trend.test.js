@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -48,9 +48,25 @@ const mockAll = (trendPayload) => {
   getBigScreenAlerts.mockResolvedValue(envelope({ alerts: [] }))
 }
 
+// Keep the 60 ticks of the 2-second stats animation independent of worker speed.
+// Leave the existing refresh tests in control of when their 5-second timer fires.
+const finishView = async (wrapper) => {
+  try {
+    await vi.advanceTimersByTimeAsync(2000)
+  } finally {
+    wrapper.unmount()
+  }
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+
   vi.clearAllMocks()
   setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('大屏趋势单系列（#53 方案 2）', () => {
@@ -67,7 +83,7 @@ describe('大屏趋势单系列（#53 方案 2）', () => {
       expect(wrapper.vm.trendData).not.toHaveProperty('neutral')
       expect(wrapper.vm.trendData).not.toHaveProperty('negative')
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -82,7 +98,7 @@ describe('大屏趋势单系列（#53 方案 2）', () => {
       expect(options.series[0].name).toBe('讨论量')
       expect(options.series[0].data).toEqual([5, 9])
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 
@@ -96,7 +112,7 @@ describe('大屏趋势单系列（#53 方案 2）', () => {
       expect(options.series[0].data).toEqual([])
       expect(JSON.stringify(options)).not.toContain('正面')
     } finally {
-      wrapper.unmount()
+      await finishView(wrapper)
     }
   })
 })
