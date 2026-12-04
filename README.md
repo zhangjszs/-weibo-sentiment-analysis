@@ -282,7 +282,12 @@ python scripts/create_admin.py your_admin_username
 
 已有部署升级时请轮换 JWT 签名密钥，使旧会话失效，并替换仍使用旧默认值或示例值的 Flask 密钥。用户需要重新登录。管理员名单应只填写已存在且可信的账号。Spider 可通过 `SPIDER_SERVICE_ENABLED` 启用。独立 NLP 默认为关闭，启用前须验收 NLP 到主后端的回调。已有 MySQL 卷的换密及应用账号切换步骤见 [部署指南](docs/DEPLOYMENT.md#已有-compose-数据卷升级)。
 
+首次部署先初始化并等待数据库健康，再执行单次 Alembic 迁移；迁移成功后才启动业务服务。已有卷先按升级指南备份并处理账号迁移，不要直接套用空卷步骤。
+
 ```bash
+docker compose up -d --wait mysql redis
+docker compose build web
+docker compose run --rm --no-deps web alembic upgrade head
 docker compose up -d --build
 ```
 

@@ -43,7 +43,8 @@
   alembic upgrade head          # 或 python -c "from database import Base, get_engine; Base.metadata.create_all(get_engine())"
   ```
 
-- Docker 的空卷使用 `init_database.sql` 创建兼容基础表。该 SQL 使用调用方指定的数据库且不写入账户。既有数据库按正常流程执行 `alembic upgrade head`，管理员通过运维终端创建。
+- Docker 空卷先用 `init_database.sql` 创建兼容基础表，不写入账户；旧 SQL 的 `user.create_time` 是 DATE，且缺少 `idx_comments_len`、`idx_created_likes`、`idx_article_content` 三个 article 索引。必须按[首次部署流程](../DEPLOYMENT.md#容器化编排全栈)执行 `alembic upgrade head` 后才启动业务服务。`451ad37a1950`、`c2a1b2c3d4e5` 补充索引，`20261129c166` 对齐 MySQL 时间类型 DATETIME，保留原有 NULL 和默认值；历史 DATE 无法恢复丢失的时分秒。既有卷先备份并在授权窗口迁移，不自动降级为 DATE。
+- 管理员权限来自 `ADMIN_USERS` 配置；归档 SQL 的 `user.is_admin` 列不参与鉴权。管理员通过运维终端创建，不根据该列判断权限。
 
 - 归档 SQL 的离线使用（可选）：
 
@@ -57,7 +58,18 @@
 
 - `grep -r "database/.*\.sql\|init_database.sql" src` 0 命中（本 README 属 `docs/` 例外）
 - `pytest -m "unit or api" -q` 绿
-- `alembic upgrade head` 在空库可重放且与 `Base.metadata` 一致
+- `alembic upgrade head` 在兼容初始化后的 MySQL 空卷可重放；`alembic current` 对照 `alembic heads`。
+- 在同一 MySQL 业务库内只读核对下列查询，预期第一条为 `datetime`，第二条应显示三个 BTREE 索引：`commentsLen` 单列、`(created_at, likeNum)` 复合、`content` 前缀长度 100；仅 `alembic_version` 正确不能替代结构检查。
+
+  ```sql
+  SELECT DATA_TYPE FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'user' AND column_name = 'create_time';
+  SELECT INDEX_NAME, INDEX_TYPE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'article'
+    AND INDEX_NAME IN ('idx_comments_len', 'idx_created_likes', 'idx_article_content')
+  ORDER BY INDEX_NAME, SEQ_IN_INDEX;
+  ```
 
 ## 参考
 
