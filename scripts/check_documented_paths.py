@@ -21,14 +21,33 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Documents to scan for referenced paths.
+# Documents to scan for referenced paths and relative Markdown links.
 DOC_FILES = [
+    "AGENTS.md",
+    "CONTEXT.md",
     "README.md",
+    "frontend/README.md",
     "docs/ARCHITECTURE.md",
     "docs/API.md",
+    "docs/CODING_STANDARDS.md",
+    "docs/CONTRIBUTING.md",
+    "docs/DATA_GOVERNANCE.md",
     "docs/DEPLOYMENT.md",
+    "docs/DEVELOPMENT.md",
+    "docs/LOCAL_DEPLOYMENT.md",
+    "docs/OBSERVABILITY.md",
     "docs/PRODUCT_SCOPE.md",
+    "docs/RELEASE_CHECKLIST.md",
     "docs/USER_FLOWS.md",
+    "docs/database/README.md",
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
+    "docs/adr/0001-explicit-app-factory.md",
+    "docs/adr/0002-api-prefix-and-auth-unification.md",
+    "docs/adr/0003-schema-single-truth-alembic.md",
+    "docs/adr/0004-frontend-layering.md",
+    "docs/adr/0005-rust-accelerator-scope.md",
 ]
 
 # Patterns to skip — these are not real filesystem paths.
@@ -57,30 +76,40 @@ SKIP_REGEXPS = [
     # Directory-only references without extension (shorthand in prose).
     re.compile(r"^[a-z_]+/$"),  # e.g. services/, repositories/
     # Anything containing a URL scheme is not a filesystem path.
-    re.compile(r"://"),
+    re.compile(r".*://"),
+    # Slash-separated method/identifier shorthand like `str.lower/split/join`.
+    re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*/"),
 ]
 
-# `src/app.py:302-327` / `frontend/vite.config.js:33` style line references
+# `src/app.py:302-327`, `src/app.py::create_app`, `src/database.py:Base.metadata`
 # point at a real file; keep only the file part for the existence check.
-LINE_REF_RE = re.compile(r"^(.+):\d+(?:-\d+)?$")
+LINE_OR_SYMBOL_REF_RE = re.compile(r"^(.+?)(?:::\S+|:\d+(?:-\d+)?|:[A-Za-z_][\w.()]*)$")
 
 # Known documented paths that don't map 1:1 to files (examples, templates,
-# deployment-specific paths that only exist in certain envs).
+# deployment-specific paths that only exist in certain envs, or historical paths).
 KNOWN_OK = {
     "requirements.txt",  # historically in root, now under requirements/
     "requirements-dev.txt",
     "run.py",
     ".env",
+    "frontend/.env",
+    "frontend/.env.local",
+    "logs/app.log",
+    "dist/index.html",
+    ".venv/Scripts/python.exe",
     "/etc/systemd/system/weibo-app.service",
+    "/etc/systemd/system/weibo-backend.service",
     "/home",
     "spider/improved_config.py",
+    "database/*.sql",  # historical pre-archive location referenced in ADR 0003
+    "rust/toolchain.toml",  # historical pre-rename filename noted in ADR 0005
 }
 
 
 def extract_potential_paths(text: str) -> set[str]:
     """Extract backtick-delimited tokens that look like file paths.
 
-    Line-reference suffixes (`path/file.py:12` / `path/file.py:12-34`) are
+    Line/symbol suffixes (`path/file.py:12`, `path/file.py::func`) are
     normalized to the bare file path so the existence check targets the file.
     """
     # Match `path/to/file` but not ``code spans with spaces``
@@ -90,8 +119,8 @@ def extract_potential_paths(text: str) -> set[str]:
         token = match.group(1)
         if not _looks_like_path(token):
             continue
-        line_ref = LINE_REF_RE.match(token)
-        candidates.add(line_ref.group(1) if line_ref else token)
+        ref = LINE_OR_SYMBOL_REF_RE.match(token)
+        candidates.add(ref.group(1) if ref else token)
     return candidates
 
 
@@ -111,22 +140,54 @@ def _looks_like_path(token: str) -> bool:
     return True
 
 
+# Markdown link pattern `[label](target)` (excluding fenced code blocks).
+FENCED_CODE_RE = re.compile(r"```[\s\S]*?```")
+MARKDOWN_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+
+
+def extract_markdown_links(text: str) -> set[str]:
+    """Extract Markdown link targets outside fenced code blocks."""
+    cleaned = FENCED_CODE_RE.sub("", text)
+    targets: set[str] = set()
+    for match in MARKDOWN_LINK_RE.finditer(cleaned):
+        raw = match.group(1).strip().split()[0]
+        if not raw or raw.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        targets.add(raw)
+    return targets
+
+
 def check_document(doc_path: Path) -> list[str]:
-    """Return a list of missing paths referenced in the document."""
+    """Return a list of missing paths, broken links, or disallowed file:// links."""
     if not doc_path.exists():
         return []  # Skip silently; not all docs exist in every branch.
 
     text = doc_path.read_text(encoding="utf-8")
-    candidates = extract_potential_paths(text)
     missing: list[str] = []
 
-    for candidate in candidates:
+    for candidate in sorted(extract_potential_paths(text)):
         if candidate in KNOWN_OK:
+            continue
+        # Support glob patterns like `docs/database/*.sql` by checking for >=1 match.
+        if "*" in candidate:
+            if not list(PROJECT_ROOT.glob(candidate)):
+                missing.append(candidate)
             continue
         # Resolve relative to project root.
         resolved = PROJECT_ROOT / candidate
         if not resolved.exists():
             missing.append(candidate)
+
+    for raw_target in sorted(extract_markdown_links(text)):
+        if raw_target.startswith("file://"):
+            missing.append(f"disallowed local link: {raw_target}")
+            continue
+        target_path = raw_target.split("#", 1)[0]
+        if not target_path:
+            continue
+        resolved = (doc_path.parent / target_path).resolve()
+        if not resolved.exists():
+            missing.append(f"broken link: {raw_target}")
 
     return missing
 
