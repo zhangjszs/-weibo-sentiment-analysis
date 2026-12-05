@@ -1,136 +1,38 @@
 # 📏 编码规范 (Coding Standards)
 
-本文档定义项目的编码规范和文件组织标准。
+本文档定义项目的代码风格与工具链配置。工具参数以 `pyproject.toml`、`.pre-commit-config.yaml` 和 `frontend/eslint.config.js` 为唯一权威来源；目录结构见 [架构说明](ARCHITECTURE.md)。
 
 ## 🛠️ 工具链
 
 | 工具 | 用途 | 配置文件 |
 |------|------|----------|
-| Black | 代码格式化 | `pyproject.toml` |
-| isort | 导入排序 | `pyproject.toml` |
-| Ruff | 代码检查 | `pyproject.toml` |
-| pre-commit | Git 钩子 | `.pre-commit-config.yaml` |
-
-### 安装
+| Black | Python 格式化（line-length 88） | `pyproject.toml` |
+| isort | Python 导入排序（profile=black） | `pyproject.toml` |
+| Ruff | Python 静态检查（含 `src/`、`tests/`、`scripts/`） | `pyproject.toml` |
+| ESLint + Prettier | 前端检查与格式化 | `frontend/eslint.config.js`、`frontend/.prettierrc.json` |
+| pre-commit | 提交前钩子 | `.pre-commit-config.yaml` |
 
 ```bash
 pip install -r requirements/requirements-dev.txt
 pre-commit install
 ```
 
----
-
-## 📁 文件组织
-
-```
-root/
-├── src/                    # 源代码
-│   ├── config/             # 配置管理
-│   ├── model/              # 情感分析模型
-│   ├── spider/             # 网络爬虫
-│   ├── services/           # 业务逻辑
-│   ├── tasks/              # 异步任务
-│   ├── utils/              # 工具函数
-│   ├── views/              # 路由控制器
-│   ├── static/             # 静态资源
-│   └── templates/          # HTML 模板
-├── tests/                  # 测试文件
-├── docs/                   # 文档
-├── scripts/                # 运维脚本
-└── alembic/                # Schema 迁移
-```
-
----
-
 ## 🐍 Python 规范
 
-### 命名约定
+- 命名：变量/函数 `snake_case`，类 `PascalCase`，常量 `UPPER_CASE`，私有成员前导 `_`。
+- 导入顺序由 `isort` / `ruff`（规则 `I`）自动保证，新文件无需手写 Python 2 风格的 `# -*- coding: utf-8 -*-` 或样板作者头。
+- 公共函数与服务方法使用简洁的 Google 风格 docstring 说明参数、返回值与主要异常。
 
-```python
-# 变量/函数: snake_case
-user_name = "john"
-def get_user_data(): pass
-
-# 类: PascalCase
-class UserManager: pass
-
-# 常量: UPPER_CASE
-MAX_RETRY_COUNT = 3
-
-# 私有成员: 前缀下划线
-_internal_cache = {}
-def _helper_function(): pass
-```
-
-### 文件头模板
-
-```python
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-模块名称
-功能：简要描述
-作者：微博舆情分析系统
-"""
-```
-
-### 导入顺序（isort 自动处理）
-
-```python
-# 1. 标准库
-import os
-import sys
-from typing import Optional, List
-
-# 2. 第三方库
-import pandas as pd
-from flask import Flask
-
-# 3. 本地模块
-from config.settings import Config
-from utils.query import querys
-```
-
-### Docstring 格式
-
-```python
-def query_data(sql: str, params: Optional[List] = None) -> List[Dict]:
-    """
-    执行数据库查询
-    
-    Args:
-        sql: SQL 查询语句
-        params: 查询参数
-        
-    Returns:
-        查询结果列表
-        
-    Raises:
-        DatabaseError: 数据库错误
-    """
-    pass
-```
-
----
-
-## 🔧 使用指南
-
-### 格式化代码
+## 🔧 常用检查命令
 
 ```bash
-# 格式化所有文件
-black src/ tests/
-isort src/ tests/
+# Python 格式化与静态检查
+black src/ tests/ scripts/
+isort src/ tests/ scripts/
+python -m ruff check src tests scripts
 
-# 检查代码（不修改）
-black --check src/
-ruff check src/ tests/ scripts/
+# 前端检查
+cd frontend && npm run lint && npm run format:check
 ```
 
-### 提交代码
-
-提交格式与交付流程见[贡献指南](CONTRIBUTING.md)。提交前按改动范围运行适用检查，已安装的 pre-commit 钩子会在提交时运行。
-
----
-
-**相关文档**: [DEVELOPMENT.md](DEVELOPMENT.md) | [CONTRIBUTING.md](CONTRIBUTING.md)
+提交格式与交付流程见 [贡献指南](CONTRIBUTING.md)；本地启动与测试门禁见 [开发指南](DEVELOPMENT.md)。

@@ -18,7 +18,7 @@
 ### 可选软件
 | 软件 | 用途 |
 |------|------|
-| Node.js 18+ | 前端开发/构建 |
+| Node.js 20+ | 前端开发/构建 |
 | Git | 代码版本管理 |
 
 ---
@@ -735,7 +735,7 @@ python -O src/app.py
 ├── requirements/              # Python依赖目录
 │   ├── requirements.txt
 │   └── requirements-dev.txt
-└── docs/REPAIR_PLAN.md       # 修复计划
+└── docs/DEPLOYMENT.md         # 完整部署指南
 ```
 
 ---
