@@ -5,50 +5,57 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 # Cancel in-progress runs for the same branch/PR to save CI minutes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
 jobs:
-  # --- Fast backend gate: lint + unit/api tests (no external services) ---
-  backend-fast:
+  # --- Path-based change detection to skip untouched stacks ---
+  # --- Documentation dead-link gate (pure stdlib, ~5s) ---
+  docs-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # #50：文档死链门禁——README/docs 中反引号引用的文件路径必须存在。
-      # 纯标准库脚本，无需项目依赖；放 CI 而非 pre-commit：CI 对每次
-      # push/PR 强制生效，不依赖开发者本地安装钩子（CI 不跑 pre-commit）。
+      # 纯标准库脚本，无需项目依赖；独立成轻量 job，文档变更无需拉起后端测试。
       - name: Documented paths check
         run: python3 scripts/check_documented_paths.py
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+  # --- Fast backend gate: lint + unit/api tests (no external services) ---
+  backend-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements/requirements-ml.txt
+          enable-cache: true
+          cache-dependency-glob: |
             requirements/requirements.txt
-            requirements/requirements-dev.txt
+            requirements/requirements-ci.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          # ML 大包层（低频变更，#90 分层；CPU 版 torch，避免拉数 GB 的 CUDA 包）
-          pip install -r requirements/requirements-ml.txt \
-            --extra-index-url https://download.pytorch.org/whl/cpu
-          # 基础层 + 开发层（不再经过 PyTorch CPU 索引，解析更快）
-          pip install -r requirements/requirements.txt -r requirements/requirements-dev.txt
-          # 关键包版本漂移探针（#90 验收证据：只回显，不阻断）
-          pip freeze | grep -Ei "^(torch|transformers|scikit-learn|numpy|scipy)==" || true
+          uv venv .venv
+          uv pip install --python .venv/bin/python \
+            -r requirements/requirements.txt \
+            -r requirements/requirements-ci.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Ruff check
         run: ruff check src/ tests/ scripts/
@@ -62,15 +69,14 @@ jobs:
           ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
           ADMIN_USERS: admin
         run: |
-          # --cov 激活 pyproject.toml 的覆盖率门禁（fail_under=50 为唯一真相）
+          # --cov 激活 pyproject.toml 的覆盖率门禁（fail_under=60 为唯一真相）
           # #93：软预算告警——步骤耗时 >120s 时输出 Actions warning，不阻断，只告警；
           # 失败的话 --maxfail=1 仍以 pytest 退出码为准。
-          # #106：真实 --durations Top10 写入 step summary（不再只留在日志）；
-          # 用 tee 捕获输出、以 PIPESTATUS[0] 保留 pytest 退出码（不被管道掩盖）；
-          # summary 内容同时以折叠 group 回显日志，供无 UI 验收。
+          # #106：真实 --durations Top10 写入 step summary；
+          # 不额外传 -q（pytest.ini addopts 已有 -q，重复传会叠成 -qq 抑制汇总行）。
           set +e
           START=$(date +%s)
-          pytest -m "unit or api" -q --maxfail=1 --cov=src --cov-report=term-missing --durations=10 2>&1 | tee "$RUNNER_TEMP/backend-fast-pytest.log"
+          pytest -m "unit or api" --maxfail=1 --cov=src --cov-report=term-missing --durations=10 2>&1 | tee "$RUNNER_TEMP/backend-fast-pytest.log"
           STATUS=${PIPESTATUS[0]}
           ELAPSED=$(( $(date +%s) - START ))
           DURATIONS=$(grep -E '^[0-9]+(\.[0-9]+)?s (call|setup|teardown)' "$RUNNER_TEMP/backend-fast-pytest.log" | head -10)
@@ -97,9 +103,10 @@ jobs:
           fi
           exit "${STATUS}"
 
-  # --- Frontend gate: lint + build ---
+  # --- Frontend gate: lint + format + unit tests + build + bundle budget ---
   frontend-fast:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,14 +121,13 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Frontend lint
         working-directory: frontend
         run: npm run lint
 
       # #51：Prettier 格式门禁——与 lint 同级，失败即红。
-      # 格式规则归属 Prettier（eslint 侧已关闭 5 条冲突的纯格式规则）。
       - name: Frontend format check
         working-directory: frontend
         run: npm run format:check
@@ -135,16 +141,15 @@ jobs:
         run: npm run build
 
       # #48：首屏体积预算门禁——构建后比对 dist/index.html 实载的入口 JS /
-      # 首屏 CSS 与 bundle-budget.json，超限 exit 1。守住 M2 传输体积收益。
+      # 首屏 CSS 与 bundle-budget.json，超限 exit 1。
       - name: Bundle budget check
         working-directory: frontend
         run: npm run check:bundle
 
-  # --- Integration tests: needs MySQL + Redis ---
-  # PR 即跑（此前只在 main push 后跑，坏迁移合入才爆）；external/slow 仍手动/定时。
+  # --- Integration tests: needs MySQL + Redis (runs in parallel with backend-fast) ---
   integration:
     runs-on: ubuntu-latest
-    needs: [backend-fast]
+    timeout-minutes: 15
 
     services:
       mysql:
@@ -156,44 +161,40 @@ jobs:
           - 3306:3306
         options: >-
           --health-cmd="mysqladmin ping"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=3
+          --health-retries=10
       redis:
         image: redis:7
         ports:
           - 6379:6379
         options: >-
           --health-cmd="redis-cli ping"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=3
+          --health-retries=10
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements/requirements-ml.txt
+          enable-cache: true
+          cache-dependency-glob: |
             requirements/requirements.txt
-            requirements/requirements-dev.txt
+            requirements/requirements-ci.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          # ML 大包层（低频变更，#90 分层；CPU 版 torch，避免拉数 GB 的 CUDA 包）
-          pip install -r requirements/requirements-ml.txt \
-            --extra-index-url https://download.pytorch.org/whl/cpu
-          # 基础层 + 开发层（不再经过 PyTorch CPU 索引，解析更快）
-          pip install -r requirements/requirements.txt -r requirements/requirements-dev.txt
-          # 关键包版本漂移探针（#90 验收证据：只回显，不阻断）
-          pip freeze | grep -Ei "^(torch|transformers|scikit-learn|numpy|scipy)==" || true
+          uv venv .venv
+          uv pip install --python .venv/bin/python \
+            -r requirements/requirements.txt \
+            -r requirements/requirements-ci.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Initialize test database
         env:
@@ -217,7 +218,6 @@ jobs:
           DB_PASSWORD: root
           DB_NAME: weibo_test
           # 必须显式导出：conftest 只在未指定时才回退到内存 SQLite。
-          # 不给这行，集成测试会悄悄跑在 SQLite 上，MySQL 服务形同虚设。
           TEST_DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/weibo_test?charset=utf8mb4
           SECRET_KEY: ci-test-secret-key-must-be-at-least-32-characters-long
           JWT_SECRET_KEY: ci-test-jwt-secret-key-must-be-at-least-32-characters-long
@@ -225,11 +225,7 @@ jobs:
           ADMIN_USERS: admin
           REDIS_URL: redis://localhost:6379/0
         run: |
-          # #41：integration 只出覆盖率报告，不设阈值（D-04：integration 用例少，
-          # 单独阈值会失真）。--cov-fail-under=0 覆盖 pyproject 的全局 fail_under=60
-          #（该值只对 backend-fast 生效），确保低覆盖率不会把 job 染红。
-          # 不在此处传 -q：pytest.ini addopts 已有 -q --maxfail=1，重复传会叠成
-          # -qq，pytest 将抑制 "N passed" 汇总行（本地实测）。
+          # #41：integration 只出覆盖率报告，不设阈值（D-04）。
           pytest -m "integration" --maxfail=1 \
             --cov=src --cov-report=term-missing:skip-covered \
             --cov-report=xml:coverage-integration.xml --cov-fail-under=0
@@ -244,7 +240,6 @@ jobs:
           name: integration-coverage
           path: coverage-integration.xml
           retention-days: 14
-
 
   # Real initializer + documented one-shot schema migration with only synthetic data.
   compose-fresh-schema:
@@ -262,21 +257,25 @@ jobs:
           python -m pip install PyYAML==6.0.2
           python scripts/verify_compose_mysql_fresh_schema.py
 
-
+  # --- Optional Rust accelerator (weibo_core) ---
   rust-core:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements/requirements.txt
+          enable-cache: false
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust/weibo_core
 
       - name: Verify Rust toolchain
         working-directory: rust
@@ -297,7 +296,8 @@ jobs:
       - name: Maturin build + smoke import
         working-directory: rust/weibo_core
         run: |
-          python -m pip install --upgrade pip maturin
-          python -m maturin build --release
-          python -m pip install --find-links target/wheels weibo_core
-          python -c "import weibo_core; print('weibo_core', weibo_core.version())"
+          uv venv .venv-maturin
+          uv pip install --python .venv-maturin/bin/python maturin
+          .venv-maturin/bin/maturin build --release --interpreter .venv-maturin/bin/python
+          uv pip install --python .venv-maturin/bin/python --find-links target/wheels weibo_core
+          .venv-maturin/bin/python -c "import weibo_core; print('weibo_core', weibo_core.version())"

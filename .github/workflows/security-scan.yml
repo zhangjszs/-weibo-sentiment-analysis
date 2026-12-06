@@ -1,86 +1,136 @@
 # 安全扫描配置
-# 用于 CI/CD 流程中的定期安全扫描
+# 用于 CI/CD 流程中的代码安全门禁与定期依赖漏洞审计
 
 name: Security Scan
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   schedule:
-    # 每周一凌晨 2 点执行
+    # 每周一凌晨 2 点（UTC）全量执行
     - cron: '0 2 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
 jobs:
   security-scan:
     runs-on: ubuntu-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    
-    - name: Set up Python
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.11'
-    
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install bandit safety pip-audit
-        pip install -r requirements/requirements-ml.txt -r requirements/requirements.txt
-    
-    # 扫描器默认「报告而不阻断」：发现写入报告产物，退出码不使 CI 失败，
-    # 避免依赖 CVE 长期把常驻状态检查染红而掩盖真实回归。
-    - name: Run Bandit (代码安全扫描)
-      run: |
-        bandit -c .bandit -r src/ -f json -o bandit-report.json || true
-        bandit -c .bandit -r src/ -f txt || true
+    timeout-minutes: 15
 
-    # 例外：Bandit 的 HIGH/CRITICAL 是真正的门禁。-lll 只报 HIGH，退出码反映
-    # 过滤后的结果（实测：有 HIGH→1，仅 LOW→0），代码库当前为 0。
-    - name: Bandit gate (HIGH/CRITICAL 阻断)
-      run: bandit -c .bandit -r src/ -lll
-    
-    - name: Run Safety (依赖漏洞扫描)
-      env:
-        SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
-      run: |
-        # safety 3.x 需登录；未配置 secret 时显式跳过，避免留下误导性空报告。
-        if [ -z "$SAFETY_API_KEY" ]; then
-          echo "::notice::未配置 SAFETY_API_KEY，跳过 Safety 扫描（safety 3.x 需登录）"
-          echo '{"skipped": true, "reason": "SAFETY_API_KEY not configured"}' > safety-report.json
-          exit 0
-        fi
-        safety scan --json > safety-report.json || true
-        safety scan || true
-    
-    - name: Run pip-audit (依赖审计)
-      run: |
-        pip-audit --format json > pip-audit-report.json || true
-        pip-audit || true
-    
-    - name: Upload security reports
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: always()
-      with:
-        name: security-reports
-        path: |
-          bandit-report.json
-          safety-report.json
-          pip-audit-report.json
-    
-    - name: Security scan summary
-      if: always()
-      run: |
-        echo "## 安全扫描完成" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "- Bandit: 代码安全扫描" >> $GITHUB_STEP_SUMMARY
-        echo "- Safety: 依赖漏洞扫描" >> $GITHUB_STEP_SUMMARY
-        echo "- pip-audit: 依赖审计" >> $GITHUB_STEP_SUMMARY
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: '3.11'
+          enable-cache: true
+          cache-dependency-glob: |
+            requirements/requirements-ml.txt
+            requirements/requirements.txt
+
+      # Bandit 纯静态 AST 扫描，独立 venv 避免与项目依赖冲突。
+      # 报告写入产物；HIGH/CRITICAL (-lll) 为真正的阻断门禁。
+      - name: Run Bandit (代码安全扫描与 HIGH/CRITICAL 门禁)
+        run: |
+          uv venv .venv-bandit
+          uv pip install --python .venv-bandit/bin/python bandit
+          .venv-bandit/bin/bandit -c .bandit -r src/ -f json -o bandit-report.json || true
+          python3 - <<'PY'
+          import json
+          data = json.load(open("bandit-report.json", encoding="utf-8"))
+          t = data.get("metrics", {}).get("_totals", {})
+          print(
+              f"Bandit summary: HIGH={t.get('SEVERITY.HIGH', 0)} "
+              f"MEDIUM={t.get('SEVERITY.MEDIUM', 0)} "
+              f"LOW={t.get('SEVERITY.LOW', 0)}"
+          )
+          PY
+          .venv-bandit/bin/bandit -c .bandit -r src/ -lll
+
+      - name: Run Safety (依赖漏洞扫描)
+        env:
+          SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
+        run: |
+          # safety 3.x 需登录；未配置 secret 时显式跳过，避免留下误导性空报告。
+          if [ -z "$SAFETY_API_KEY" ]; then
+            echo "::notice::未配置 SAFETY_API_KEY，跳过 Safety 扫描（safety 3.x 需登录）"
+            echo '{"skipped": true, "reason": "SAFETY_API_KEY not configured"}' > safety-report.json
+            exit 0
+          fi
+          uv venv .venv-safety
+          uv pip install --python .venv-safety/bin/python safety
+          .venv-safety/bin/safety scan --json > safety-report.json || true
+          .venv-safety/bin/safety scan || true
+      
+      # 使用 CPU 版 PyTorch 索引避免拉取 ~2.5 GB 的 CUDA GPU 依赖。
+      - name: Run pip-audit (依赖漏洞审计)
+        run: |
+          uv venv .venv-audit
+          uv pip install --python .venv-audit/bin/python \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            --index-strategy unsafe-best-match \
+            -r requirements/requirements-ml.txt \
+            -r requirements/requirements.txt \
+            pip-audit
+          uv pip list --python .venv-audit/bin/python | grep -Ei "^(torch|nvidia-)" || true
+          .venv-audit/bin/pip-audit --format json --output pip-audit-report.json || true
+          python3 - <<'PY'
+          import json
+          data = json.load(open("pip-audit-report.json", encoding="utf-8"))
+          deps = [d for d in data.get("dependencies", []) if d.get("vulns")]
+          total = sum(len(d["vulns"]) for d in deps)
+          print(f"pip-audit: {total} known vulnerabilities across {len(deps)} packages")
+          for d in deps:
+              ids = ", ".join(v["id"] for v in d["vulns"][:5])
+              more = f" (+{len(d['vulns']) - 5})" if len(d["vulns"]) > 5 else ""
+              print(f"  - {d['name']}=={d['version']}: {ids}{more}")
+          PY
+
+      - name: Upload security reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: security-reports
+          path: |
+            bandit-report.json
+            safety-report.json
+            pip-audit-report.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Security scan summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          print("## 安全扫描完成\n")
+          bandit_path = Path("bandit-report.json")
+          if bandit_path.exists():
+              t = json.loads(bandit_path.read_text(encoding="utf-8")).get("metrics", {}).get("_totals", {})
+              print(
+                  f"- **Bandit**: HIGH={t.get('SEVERITY.HIGH', 0)}, "
+                  f"MEDIUM={t.get('SEVERITY.MEDIUM', 0)}, "
+                  f"LOW={t.get('SEVERITY.LOW', 0)}"
+              )
+          audit_path = Path("pip-audit-report.json")
+          if audit_path.exists():
+              deps = [d for d in json.loads(audit_path.read_text(encoding="utf-8")).get("dependencies", []) if d.get("vulns")]
+              total = sum(len(d["vulns"]) for d in deps)
+              print(f"- **pip-audit**: {total} known vulnerabilities in {len(deps)} packages (report-only)")
+          else:
+              print("- **pip-audit**: 未产生报告；请检查上游门禁和审计步骤")
+          PY

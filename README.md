@@ -486,14 +486,15 @@ pwsh -NoProfile -File scripts/verify_project.ps1
 
 ### CI
 
-`.github/workflows/ci.yml` 在 push（main / develop）与 PR（main）时运行四个 job：
+`.github/workflows/ci.yml` 在 push（main / develop）、PR（main）与手动触发时运行，保留所有测试门禁：
 
-- **backend-fast**：文档死链门禁（`scripts/check_documented_paths.py`）→ Ruff → unit/api 测试 + 覆盖率门禁 + 慢用例 Top10 写入 step summary
+- **docs-check**：文档死链门禁（`scripts/check_documented_paths.py`）
+- **backend-fast**：Ruff → unit/api 测试 + 覆盖率门禁 + 慢用例 Top10 写入 step summary
 - **frontend-fast**：lint → format check → Vitest → build → 首屏体积预算（`frontend/bundle-budget.json`）
 - **integration**：拉起 MySQL 8.0 + Redis 7 服务容器，导入 SQL 并跑 `alembic upgrade head`，再执行 integration 层用例，产出覆盖率制品
 - **rust-core**：cargo fmt / clippy（`-D warnings`）/ test → maturin release 构建 → 冒烟导入
 
-`.github/workflows/security-scan.yml` 在同一触发条件外加每周一凌晨定时执行安全扫描。
+`.github/workflows/security-scan.yml` 保留上述推送与 PR 触发范围，并支持手动运行和每周定时执行。Bandit 的 HIGH/CRITICAL 检查仍阻断，pip-audit 保留完整依赖报告，Safety 在配置令牌时执行。
 
 ## 可选扩展
 
