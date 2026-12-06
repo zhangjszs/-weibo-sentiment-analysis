@@ -8,7 +8,28 @@ parts.append('\n\n---\n\n## 收藏管理（/api/favorites）\n\n### POST /api/fa
 parts.append('\n\n---\n\n## 审计日志（/api/audit）\n\n### GET /api/audit/logs\n**描述**: 获取安全审计日志列表（分页），仅管理员可访问\n**认证**: 需要 JWT Token（管理员）\n**请求参数**:\n| 参数 | 类型 | 必填 | 说明 |\n|------|------|------|------|\n| page | integer | 否 | 页码，默认 1 |\n| limit | integer | 否 | 每页条数，默认 20，最大 100 |\n| action | string | 否 | 按操作类型精确筛选 |\n| username | string | 否 | 按用户名模糊筛选 |\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"items": [{"id": 1, "username": "admin", "action": "login", "ip": "127.0.0.1", "created_at": "2026-02-22"}], "total": 1, "page": 1, "limit": 20}}\n{BT}\n')
 parts.append('\n\n---\n\n## 多平台数据（/api/platform）\n\n### GET /api/platform/list\n**描述**: 获取支持的平台列表及启用状态\n**认证**: 无需认证\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"platforms": [{"id": "weibo", "name": "微博", "enabled": true}, {"id": "bilibili", "name": "B站", "enabled": false}]}}\n{BT}\n\n### GET /api/platform/data/<platform>\n**描述**: 获取指定平台的内容数据（分页），限速 30次/分钟\n**认证**: 无需认证\n**路径参数**: platform 可选值：weibo / wechat / douyin / zhihu / bilibili\n**请求参数**:\n| 参数 | 类型 | 必填 | 说明 |\n|------|------|------|------|\n| page | integer | 否 | 页码，默认 1 |\n| page_size | integer | 否 | 每页条数，默认 20，最大 100 |\n| demo | boolean | 否 | 是否使用演示数据，默认 true |\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"platform": "weibo", "data": [], "pagination": {"page": 1, "page_size": 20, "total": 50, "total_pages": 3}}}\n{BT}\n\n### GET /api/platform/all\n**描述**: 获取多个平台的汇总数据，限速 20次/分钟\n**认证**: 无需认证\n**请求参数**:\n| 参数 | 类型 | 必填 | 说明 |\n|------|------|------|------|\n| platforms | string | 否 | 逗号分隔的平台ID，默认 weibo,wechat,douyin,zhihu |\n| page_size | integer | 否 | 每平台返回条数，默认 10 |\n| demo | boolean | 否 | 是否使用演示数据，默认 true |\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"platforms": {"weibo": {"count": 10, "total_likes": 5000}}, "summary": {"total_content": 40}}}\n{BT}\n\n### GET /api/platform/stats/<platform>\n**描述**: 获取指定平台（或全部平台）的统计数据，限速 30次/分钟\n**认证**: 无需认证\n**路径参数**: platform 传 all 则返回所有平台统计\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"weibo": {"total_content": 12000, "positive_ratio": 0.52, "top_keywords": []}}}\n{BT}\n\n### POST /api/platform/compare\n**描述**: 对比多个平台的内容指标，限速 10次/分钟\n**认证**: 无需认证\n**请求参数**:\n| 参数 | 类型 | 必填 | 说明 |\n|------|------|------|------|\n| platforms | array | 是 | 平台ID列表，至少 2 个 |\n**响应示例**:\n{BT}json\n{"code": 200, "msg": "success", "data": {"comparison": {"weibo": {"avg_likes": 320, "sentiment_distribution": {"positive": 10}}}, "metrics": ["total_content", "avg_likes"]}}\n{BT}\n')
 
-full = ''.join(parts).replace('{BT}', BT)
-with open(path, 'a', encoding='utf-8') as out:
-    out.write(full)
-print('Done, wrote', len(full), 'chars')
+full = "".join(parts).replace("{BT}", BT)
+GUARD_MARKER = "## 预警管理（/api/alert）"
+
+
+def main(target_path: str = path) -> int:
+    """Append historical API sections only if they are not already present."""
+    import sys
+    from pathlib import Path
+
+    doc = Path(target_path)
+    if doc.exists() and GUARD_MARKER in doc.read_text(encoding="utf-8"):
+        print(
+            f"Refusing to append: {target_path} already contains '{GUARD_MARKER}'. "
+            "Edit docs/API.md directly instead.",
+            file=sys.stderr,
+        )
+        return 1
+    with doc.open("a", encoding="utf-8") as out:
+        out.write(full)
+    print("Done, wrote", len(full), "chars")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

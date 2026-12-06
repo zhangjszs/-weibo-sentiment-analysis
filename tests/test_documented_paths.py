@@ -110,3 +110,63 @@ def test_main_exits_nonzero_when_path_missing(tmp_path, monkeypatch, capsys):
     assert cdp.main([]) == 1
     captured = capsys.readouterr()
     assert "no/such/file_99999.xyz" in captured.out
+
+
+def test_check_document_reports_broken_markdown_link(tmp_path):
+    """Relative Markdown links targeting missing files must be flagged."""
+    doc = tmp_path / "guide.md"
+    doc.write_text("See [missing doc](does-not-exist.md#section).\n", encoding="utf-8")
+    missing = check_document(doc)
+    assert any("does-not-exist.md" in item for item in missing)
+
+
+def test_check_document_accepts_valid_markdown_link(tmp_path):
+    """Relative Markdown links targeting existing files (with anchor) pass."""
+    target = tmp_path / "other.md"
+    target.write_text("# Heading\n", encoding="utf-8")
+    doc = tmp_path / "guide.md"
+    doc.write_text("See [other](other.md#heading) and [web](https://example.com).\n", encoding="utf-8")
+    assert check_document(doc) == []
+
+
+def test_check_document_rejects_local_file_url(tmp_path):
+    """Hardcoded machine-local file:/// links must be rejected."""
+    doc = tmp_path / "guide.md"
+    doc.write_text("Broken [local](file:///d:/coding/app.py).\n", encoding="utf-8")
+    missing = check_document(doc)
+    assert any("disallowed local link" in item for item in missing)
+
+
+def test_src_has_no_runtime_sql_archive_references():
+    """ADR 0003: src/ must not reference archived docs/database/*.sql or init_database.sql."""
+    import re
+
+    pattern = re.compile(r"database/[^/\s]+\.sql|init_database\.sql")
+    src_dir = PROJECT_ROOT / "src"
+    hits = []
+    for py_file in sorted(src_dir.rglob("*.py")):
+        text = py_file.read_text(encoding="utf-8", errors="ignore")
+        if pattern.search(text):
+            hits.append(py_file.relative_to(PROJECT_ROOT).as_posix())
+    assert hits == [], f"ADR 0003 violation: SQL archive referenced in {hits}"
+
+
+def test_append_api_refuses_duplicate_append(tmp_path, capsys):
+    """scripts/append_api.py must fail closed when sections already exist in API.md."""
+    import importlib.util
+
+    script_path = PROJECT_ROOT / "scripts" / "append_api.py"
+    spec = importlib.util.spec_from_file_location("append_api_mod", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    api_doc = tmp_path / "API.md"
+    api_doc.write_text("# API\n\n## 预警管理（/api/alert）\n", encoding="utf-8")
+    before = api_doc.read_text(encoding="utf-8")
+
+    exit_code = mod.main(str(api_doc))
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert "Refusing to append" in captured.err
+    assert api_doc.read_text(encoding="utf-8") == before
