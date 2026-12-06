@@ -15,7 +15,7 @@
   - no-cov 口径 ~35s；`--cov=src` 口径 ~80–86s（插桩 ~45–50s），两种口径分开记录不可混用
   - 覆盖率对文件缓存状态敏感：同 HEAD 复跑 native 68.5259%–68.66% 波动；最低可复现 68.5259%（11106/16207）
 - 前端依赖：`frontend/node_modules` 已安装
-- 前端 Node：mise 管理，需先 `export PATH="$HOME/.local/share/mise/installs/node/22.23.2/bin:$PATH"`（系统 PATH 中无 node/npm）
+- 前端 Node：mise 管理（`mise.toml` 已统一为 node 26；交互式 shell 由 `mise activate` 注入 PATH，node 26.13.1 / npm 11.20.0）。非交互 shell 需 `export PATH="$HOME/.local/share/mise/installs/node/26/bin:$PATH"`
 - 前端测试：`cd frontend && npm run test:run`（2026-10-17 基线 41 files / 190 tests 全过）
 - 前端 Lint：`cd frontend && npm run lint`
 - 前端构建：`cd frontend && npm run build`

@@ -43,7 +43,7 @@ jobs:
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           enable-cache: true
           cache-dependency-glob: |
             requirements/requirements.txt
@@ -115,7 +115,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '20'
+          node-version: '26'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -182,7 +182,7 @@ jobs:
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           enable-cache: true
           cache-dependency-glob: |
             requirements/requirements.txt
@@ -251,7 +251,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Verify isolated fresh and legacy MySQL Compose schemas
         run: |
           python -m pip install PyYAML==6.0.2
@@ -269,7 +269,7 @@ jobs:
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           enable-cache: false
 
       - name: Cache Rust build

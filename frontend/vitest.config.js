@@ -22,6 +22,14 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    poolOptions: {
+      forks: {
+        // Use jsdom's Web Storage when Node exposes its own storage globals.
+        execArgv: process.allowedNodeEnvironmentFlags.has('--webstorage')
+          ? ['--no-webstorage']
+          : [],
+      },
+    },
     include: ['tests/**/*.test.js', 'tests/**/*.spec.js'],
     exclude: ['node_modules', 'dist'],
     // Frontend unit tests must not depend on the backend.
