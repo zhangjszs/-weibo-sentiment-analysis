@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 propagation_bp = Blueprint("propagation", __name__, url_prefix=API_PREFIX + "/propagation")
 
-bp = propagation_bp  # 兼容旧引用：from views.api.propagation_api import bp
 _REPOSTS_TABLE_MISSING = False
 
 

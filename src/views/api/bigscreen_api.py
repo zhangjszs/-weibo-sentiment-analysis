@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 bigscreen_bp = Blueprint("bigscreen", __name__, url_prefix=API_PREFIX + "/bigscreen")
 
-bp = bigscreen_bp  # 兼容旧引用：from views.api.bigscreen_api import bp
 
 
 def _article_repo() -> ArticleRepository:

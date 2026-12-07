@@ -26,8 +26,8 @@ EXPECTED_ROUTES = [
 
 
 def test_data_blueprint_prefix_is_api():
-    """src/views/data/data_api.py 的主蓝图 url_prefix 必须为 /api"""
-    from views.data.data_api import db
+    """src/views/api/data_api.py 的主蓝图 url_prefix 必须为 /api"""
+    from views.api.data_api import db
 
     assert db.url_prefix == "/api", f"expected /api but got {db.url_prefix}"
     # 确保该蓝图没有残留 getAllData
@@ -53,7 +53,7 @@ class TestApiPrefixAlias:
 
     def test_new_prefix_returns_200_with_auth(self, authed_client, monkeypatch):
         """认证后访问 /api/getHomeData 应 200（mock 数据避免 DB）"""
-        import views.data.data_api as data_api
+        import views.api.data_api as data_api
 
         # mock 缓存
         monkeypatch.setattr(data_api, "get_cached_data", lambda k, t: None)
@@ -125,7 +125,7 @@ class TestApiPrefixAlias:
 
     def test_new_all_routes_exist(self, authed_client, monkeypatch):
         """所有新前缀路由存在且认证后不 404"""
-        import views.data.data_api as data_api
+        import views.api.data_api as data_api
 
         # 通用 mock：让所有处理函数尽量返回 200
         monkeypatch.setattr(data_api, "get_cached_data", lambda k, t: None)
@@ -189,7 +189,7 @@ class TestApiPrefixAlias:
 
     def test_follow_redirect_gives_same_as_direct(self, authed_client, monkeypatch):
         """跟随 307 重定向后 payload 与直访新前缀一致"""
-        import views.data.data_api as data_api
+        import views.api.data_api as data_api
 
         monkeypatch.setattr(data_api, "get_cached_data", lambda k, t: None)
         monkeypatch.setattr(data_api, "set_cached_data", lambda k, d, t: None)

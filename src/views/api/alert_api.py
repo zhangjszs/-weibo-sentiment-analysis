@@ -24,7 +24,6 @@ logger = logging.getLogger(__name__)
 # - 写：POST/PUT/DELETE /rules*、POST /read-all|test|evaluate → admin
 alert_bp = Blueprint("alert", __name__, url_prefix=API_PREFIX + "/alert")
 
-bp = alert_bp  # 兼容旧引用：from views.api.alert_api import bp
 
 
 @alert_bp.route("/rules", methods=["GET"])

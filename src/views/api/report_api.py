@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 report_bp = Blueprint("report", __name__, url_prefix=API_PREFIX + "/report")
 
-bp = report_bp  # 兼容旧引用：from views.api.report_api import bp
 
 _ALLOWED_REPORT_EXTENSIONS = {".pdf", ".pptx"}
 # 仅允许本系统生成的文件名前缀，防止指向任意系统文件

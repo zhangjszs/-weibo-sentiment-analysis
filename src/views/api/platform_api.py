@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 platform_bp = Blueprint("platform", __name__, url_prefix=API_PREFIX + "/platform")
 
-bp = platform_bp  # 兼容旧引用：from views.api.platform_api import bp
 
 PLATFORM_META = {
     "weibo": {"name": "微博", "icon": "📱"},
