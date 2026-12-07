@@ -15,13 +15,6 @@ export function removeFavorite(articleId) {
 }
 
 /**
- * 检查是否已收藏
- */
-export function checkFavorite(articleId) {
-  return request.get(`/api/favorites/check/${articleId}`)
-}
-
-/**
  * 获取收藏列表
  */
 export function getFavorites(params = {}) {

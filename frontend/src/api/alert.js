@@ -15,21 +15,6 @@ export function createAlertRule(data) {
   })
 }
 
-export function updateAlertRule(ruleId, data) {
-  return request({
-    url: `/api/alert/rules/${ruleId}`,
-    method: 'put',
-    data,
-  })
-}
-
-export function deleteAlertRule(ruleId) {
-  return request({
-    url: `/api/alert/rules/${ruleId}`,
-    method: 'delete',
-  })
-}
-
 export function toggleAlertRule(ruleId) {
   return request({
     url: `/api/alert/rules/${ruleId}/toggle`,
@@ -52,20 +37,6 @@ export function getAlertStats() {
   })
 }
 
-export function getUnreadCount() {
-  return request({
-    url: '/api/alert/unread-count',
-    method: 'get',
-  })
-}
-
-export function markAlertRead(alertId) {
-  return request({
-    url: `/api/alert/${alertId}/read`,
-    method: 'post',
-  })
-}
-
 export function markAllAlertsRead() {
   return request({
     url: '/api/alert/read-all',
@@ -76,14 +47,6 @@ export function markAllAlertsRead() {
 export function testAlert(data) {
   return request({
     url: '/api/alert/test',
-    method: 'post',
-    data,
-  })
-}
-
-export function evaluateAlert(data) {
-  return request({
-    url: '/api/alert/evaluate',
     method: 'post',
     data,
   })
