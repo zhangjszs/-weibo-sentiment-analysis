@@ -65,45 +65,12 @@ export interface RequestInstance extends Pick<
     url: string,
     config?: RequestConfig<D, P>
   ): Promise<ResponseEnvelope<T>>
-  head<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  options<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
   post<T = unknown, D = unknown, P = unknown>(
     url: string,
     data?: D,
     config?: RequestConfig<D, P>
   ): Promise<ResponseEnvelope<T>>
   put<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  patch<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  postForm<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  putForm<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  patchForm<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config?: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>>
-  query<T = unknown, D = unknown, P = unknown>(
     url: string,
     data?: D,
     config?: RequestConfig<D, P>
@@ -295,36 +262,6 @@ export const http = {
     config: RequestConfig<D, P> = {}
   ): Promise<ResponseEnvelope<T>> {
     return request.get<T, D, P>(url, config)
-  },
-
-  post<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config: RequestConfig<D, P> = {}
-  ): Promise<ResponseEnvelope<T>> {
-    return request.post<T, D, P>(url, data, config)
-  },
-
-  put<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    data?: D,
-    config: RequestConfig<D, P> = {}
-  ): Promise<ResponseEnvelope<T>> {
-    return request.put<T, D, P>(url, data, config)
-  },
-
-  delete<T = unknown, D = unknown, P = unknown>(
-    url: string,
-    config: RequestConfig<D, P> = {}
-  ): Promise<ResponseEnvelope<T>> {
-    return request.delete<T, D, P>(url, config)
-  },
-
-  // 带加载提示的请求
-  request<T = unknown, D = unknown, P = unknown>(
-    config: RequestConfig<D, P>
-  ): Promise<ResponseEnvelope<T>> {
-    return request<T, D, P>(config)
   },
 }
 

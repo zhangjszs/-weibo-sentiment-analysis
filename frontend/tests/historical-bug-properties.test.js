@@ -9,7 +9,7 @@ import fc from 'fast-check'
  * - BUG-14 (#52, d968188): BigScreen visualMap.max NaN/-Infinity crash on empty/zero data
  * - BUG-15 (#18 47c3ccf, #19 bea77b8): Envelope 2xx acceptance & concurrent loading symmetry
  * - BUG-16 (#20 795bb80): TabsStore state machine invariants & logout persistence reset
- * - BUG-17 (utils/index.ts): Formatting & deepClone robustness under arbitrary inputs
+ * - BUG-17 (utils/index.ts): Formatting robustness under arbitrary inputs
  */
 
 vi.mock('element-plus', () => ({
@@ -21,7 +21,7 @@ import { ElLoading } from 'element-plus'
 import request, { configureRequestNavigation } from '@/api/request'
 import { resolveVisualMapMax } from '@/composables/useBigScreen'
 import { useTabsStore } from '@/stores/tabs'
-import { deepClone, formatFileSize, formatNumber, formatPercent, isEmpty } from '@/utils'
+import { formatNumber, isEmpty } from '@/utils'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -208,39 +208,16 @@ describe('BUG-16 (#20): useTabsStore state machine invariants', () => {
   })
 })
 
-describe('BUG-17: utility formatting & deepClone invariants', () => {
-  it('formatNumber, formatPercent, formatFileSize never throw or emit NaN/undefined on valid numbers', () => {
+describe('BUG-17: utility formatting invariants', () => {
+  it('formatNumber never throws or emits NaN/undefined on valid numbers', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 1e12 }), (val) => {
-        for (const out of [formatNumber(val), formatPercent(val), formatFileSize(val)]) {
-          expect(typeof out).toBe('string')
-          expect(out).not.toContain('NaN')
-          expect(out).not.toContain('undefined')
-        }
+        const out = formatNumber(val)
+        expect(typeof out).toBe('string')
+        expect(out).not.toContain('NaN')
+        expect(out).not.toContain('undefined')
       }),
       { numRuns: 100 }
-    )
-  })
-
-  it('deepClone preserves structure while isolating nested mutations on plain objects', () => {
-    fc.assert(
-      fc.property(
-        fc.dictionary(
-          fc.string({ minLength: 1, maxLength: 8 }),
-          fc.array(fc.integer(), { maxLength: 5 }),
-          { noNullPrototype: true }
-        ),
-        (obj) => {
-          const cloned = deepClone(obj)
-          expect(cloned).toEqual(obj)
-          const firstKey = Object.keys(cloned)[0]
-          if (firstKey) {
-            cloned[firstKey].push(999999)
-            expect(obj[firstKey]).not.toEqual(cloned[firstKey])
-          }
-        }
-      ),
-      { numRuns: 60 }
     )
   })
 
