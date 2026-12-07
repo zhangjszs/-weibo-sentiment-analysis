@@ -21,6 +21,7 @@ pytest>=8.0.0           # 测试框架
 pytest-cov>=4.1.0       # 测试覆盖率
 pytest-mock>=3.12.0     # Mock 支持
 pytest-asyncio>=0.23.0  # 异步测试支持
+hypothesis>=6.100.0     # 属性与状态机测试
 PyYAML>=6.0            # Compose 配置回归测试
 
 # ===== 开发工具 =====

@@ -39,6 +39,7 @@
     "@vue/test-utils": "^2.6.0",
     "eslint": "^9.0.0",
     "eslint-plugin-vue": "^10.12.1",
+    "fast-check": "^4.11.0",
     "globals": "^17.14.0",
     "jsdom": "^25.0.0",
     "prettier": "^3.10.1",
