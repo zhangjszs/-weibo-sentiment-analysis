@@ -178,5 +178,3 @@ def rate_limit(
         return decorated_function
 
     return decorator
-
-
