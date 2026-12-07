@@ -24,7 +24,6 @@ Flask~=3.1.0
 SQLAlchemy~=2.0.40
 alembic>=1.13.0         # 单次数据库迁移（Compose web 镜像也需要）
 requests~=2.32.0
-Flask-DebugToolbar>=0.11.1
 # werkzeug / urllib3 不再显式钉死，随 Flask / requests 自行解析
 
 # 异步任务队列（Celery 5.3 / Redis 5.0）
@@ -40,7 +39,6 @@ pybloom-live==4.0.0
 
 # 其他工具
 python-dotenv==1.2.4
-prometheus-client==0.26.0
 # 可观测性（OTel，#99；均为轻量纯 Python 包，默认关闭零开销）
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
@@ -48,10 +46,7 @@ opentelemetry-exporter-otlp==1.45.2
 opentelemetry-instrumentation-flask==0.66b2
 flask-cors>=4.0.0
 gunicorn==22.0.0
-gevent==23.9.1
 flask-socketio>=5.3.6
-python-socketio>=5.9.0
-python-engineio>=4.8.0
 PyJWT>=2.15.1
 
 # 安全与密码
