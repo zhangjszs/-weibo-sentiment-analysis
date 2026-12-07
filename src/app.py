@@ -28,7 +28,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 # 导入统一配置模块
 from config.settings import Config
 from database import db_session
-from services.notification_service import notification_service
+from services.notifications import notification_service
 from services.startup_service import (
     ensure_demo_admin,
     get_startup_status,
