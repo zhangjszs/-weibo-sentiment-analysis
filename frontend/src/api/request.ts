@@ -22,12 +22,12 @@ export interface ResponseEnvelope<T = unknown> {
   data?: T
 }
 
-export interface RequestConfig<D = unknown, P = unknown> extends AxiosRequestConfig<D, P> {
+export interface RequestConfig<D = unknown, _P = unknown> extends AxiosRequestConfig<D> {
   loadingOptions?: RequestLoadingOptions | false
   hideLoading?: boolean
 }
 
-interface InternalRequestConfig<D = unknown, P = unknown> extends InternalAxiosRequestConfig<D, P> {
+interface InternalRequestConfig<D = unknown, _P = unknown> extends InternalAxiosRequestConfig<D> {
   loadingOptions?: RequestLoadingOptions | false
   hideLoading?: boolean
   _loadingShown?: boolean
