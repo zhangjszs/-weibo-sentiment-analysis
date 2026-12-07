@@ -72,6 +72,5 @@ emoji>=2.0
 # 需全量安装时两层都装（CI / Dockerfile / scripts/deploy.py 均已同步）。
 
 # 其他工具
-jsonpath>=0.82
 # 构建工具不钉死版本，由 pip 自行解析
 # wheel / setuptools 不再显式约束（旧版本 wheel==0.46.3 是无效版本号）

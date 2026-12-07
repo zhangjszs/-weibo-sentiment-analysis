@@ -611,11 +611,6 @@ def get_random_headers():
     return get_config_manager().get_random_headers()
 
 
-def get_proxy():
-    """获取代理配置（向后兼容）"""
-    return get_config_manager().get_working_proxy()
-
-
 def get_working_proxy():
     """获取可用代理（向后兼容）"""
     return get_config_manager().get_working_proxy()

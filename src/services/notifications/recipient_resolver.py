@@ -3,15 +3,11 @@
 
 import logging
 from dataclasses import dataclass, field
-from datetime import (
-    datetime,  # noqa: F401  # kept for re-export; logic uses dynamic import
-)
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
 logger = logging.getLogger("services.notification_service")
-
-LEVEL_ORDER: dict["NotificationLevel", int] = {}
 
 
 class NotificationChannel(Enum):

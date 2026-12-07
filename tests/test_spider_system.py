@@ -152,8 +152,6 @@ def test_spider_modules():
     modules_to_test = [
         ("spiderContent", "文章爬取模块"),
         ("spiderComments", "评论爬取模块"),
-        ("spiderUserInfo", "用户信息爬取模块"),
-        ("spiderMaster", "主控制模块"),
     ]
 
     sys.path.append("spider")
@@ -187,8 +185,6 @@ def generate_test_report():
         "spider/config.py",
         "spider/spiderContent.py",
         "spider/spiderComments.py",
-        "spider/spiderUserInfo.py",
-        "spider/spiderMaster.py",
     ]
 
     print("关键文件检查:")
@@ -205,7 +201,7 @@ def generate_test_report():
 
     print("- 如遇403错误，请更新config.py中的Cookie")
     print("- 建议先运行小规模测试验证功能")
-    print("- 使用 python spider/spiderMaster.py 启动完整爬虫")
+    print("- 通过 Celery 任务 /api/spider/* 触发微博采集")
 
 
 def main():
@@ -223,7 +219,7 @@ def main():
 
     print("🏁 测试完成！")
     print("\n💡 如果所有测试通过，您可以:")
-    print("1. 使用 python spider/spiderMaster.py 启动完整爬虫")
+    print("1. 通过 Celery 任务 /api/spider/* 启动微博采集")
     print("2. 根据需要选择不同的爬取模式")
     print("3. 查看生成的CSV文件获取爬取结果")
 

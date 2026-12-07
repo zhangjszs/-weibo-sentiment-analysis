@@ -88,16 +88,6 @@ def create_app_directories():
 
 
 # ===== 工具函数（无副作用，可在 import 时定义）=====
-def is_user_logged_in():
-    """
-    检查用户登录状态
-
-    Returns:
-        bool: 用户是否已登录
-    """
-    return session.get("username") is not None
-
-
 def get_client_ip():
     """
     获取客户端真实IP地址

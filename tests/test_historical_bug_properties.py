@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import sqlalchemy as sa
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, rule
 
@@ -150,6 +150,18 @@ class TestBug03ReportPathConfinement:
         assert len(names) == 100
 
 
+# 固定脚手架文本：脱敏器只脱敏「值」，不会重写头部名本身。若随机生成的
+# secret 恰好是这些固定文本的子串（如 "Authorizatio" ⊂ "Authorization: Bearer "），
+# 输出中出现该子串属于脚手架残留而非密钥泄漏，必须排除以免属性测试误报。
+_SANITIZER_STATIC_PARTS = (
+    "Authorization: Bearer ",
+    "Bearer ",
+    "password=",
+    "Cookie: SUB=",
+    "; SUBP=xyz",
+)
+
+
 # ---------------------------------------------------------------------------
 # BUG-04 (6001259 / #7): Sensitive data leakage & JWT secret isolation
 # ---------------------------------------------------------------------------
@@ -159,6 +171,11 @@ class TestBug04SanitizationAndSecretIsolation:
     @settings(max_examples=60, deadline=None)
     @given(secret=st.text(alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", min_size=12, max_size=40))
     def test_sanitize_never_leaks_raw_secrets(self, secret):
+        # 排除与固定脚手架重合的 secret（见 _SANITIZER_STATIC_PARTS 说明）：
+        # 那类输入下「secret 出现在输出中」是脚手架残留，不是脱敏失效。
+        assume(
+            not any(part.find(secret) != -1 for part in _SANITIZER_STATIC_PARTS)
+        )
         assert secret not in sanitize_token(f"Bearer {secret}")
         assert secret not in sanitize_password(f"password={secret}")
         assert secret not in sanitize_cookie(f"Cookie: SUB={secret}; SUBP=xyz")
