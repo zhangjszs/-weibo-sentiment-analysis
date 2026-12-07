@@ -251,7 +251,7 @@ def test_alert():
         alert_type = get_bounded_str(data.get("type", "info"), max_length=20)
         message = sanitize_text(data.get("message", "这是一条测试预警"), max_length=500)
 
-        from utils.websocket_server import ws_manager
+        from services.websocket_service import websocket_service
 
         test_alert_data = {
             "id": "test_" + datetime.now().strftime("%Y%m%d%H%M%S"),
@@ -266,7 +266,7 @@ def test_alert():
             "is_read": False,
         }
 
-        ws_manager.broadcast_alert(test_alert_data)
+        websocket_service.send_alert(test_alert_data)
 
         return ok({"alert": test_alert_data}, msg="测试预警已发送"), 200
 
