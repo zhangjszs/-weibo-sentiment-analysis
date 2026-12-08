@@ -11,7 +11,7 @@ pytestmark = pytest.mark.api
 import pytest
 
 from utils.jwt_handler import create_token  # noqa: E402
-from views.api import api as api_module  # noqa: E402
+from views.api import _shared as api_module  # noqa: E402
 
 
 def test_get_today_stats_success(client, monkeypatch):

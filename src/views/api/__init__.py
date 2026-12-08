@@ -1,17 +1,19 @@
 """API 蓝图统一注册入口（A3）。
 
-P2 拆分后，``_shared.bp`` 是唯一的 api 蓝图（name="api"，prefix="/api"）；
+``_shared.bp`` 是唯一的 api 蓝图（name="api"，prefix="/api"）；
 各领域蓝图已收敛为 ``domain_bp`` 命名（alert_bp, platform_bp 等），
 避免同名 ``bp`` 在 ``__init__`` 集中导入时产生 F811/覆盖。
 
 本模块暴露 :func:`register_api` 供 ``src/app.py:create_app`` 调用，
 集中完成 ``app.register_blueprint`` 与 ``csrf.exempt``。
 
-向后兼容
-----------
-- ``from views.api import api`` 仍可用（``api.py`` 保留，对外导出 ``bp``）
-- ``from views.api._shared import bp`` 仍为唯一的 api 蓝图
-- 旧引用 ``from views.api.alert_api import bp`` 仍可用（各模块保留 ``bp = domain_bp`` 别名）
+结构约定
+--------
+- 所有 ``/api/*`` 蓝图位于本包内（``views/api/``）：``data_api``（数据可视化）
+  与各领域 ``*_api`` / ``*_routes`` 并列，不再单独占用 ``views/data`` 包。
+- ``_shared.py`` 持有共享蓝图与共享服务单例（``article_service`` /
+  ``auth_service`` / ``comment_service`` / ``user_repo``）；``*_routes`` 子模块
+  导入时通过 ``@bp.route`` 把路由挂到该共享蓝图上。
 """
 
 from __future__ import annotations
@@ -27,10 +29,20 @@ def register_api(app, csrf=None):  # type: ignore[no-untyped-def]
     Returns:
         已注册的蓝图列表（按注册顺序）
     """
-    # 中央 API 蓝图（聚合 auth/data/ml/user/spider_routes 等，定义于 _shared/api）
+    # 导入即注册路由：各 *_routes 子模块在导入时通过 @bp.route 把路由挂到
+    # _shared.bp 上（共享蓝图 + 共享服务单例）。
     # isort: off
+    from . import (  # noqa: F401  导入即注册路由（见上）
+        auth_routes,
+        data_routes,
+        ml_routes,
+        spider_routes,
+        user_routes,
+    )
+    # isort: on
+
+    from ._shared import bp as api_bp
     from .alert_api import alert_bp
-    from .api import bp as api_bp
     from .audit_api import audit_bp
     from .bigscreen_api import bigscreen_bp
     from .favorites_api import favorites_bp
@@ -39,13 +51,11 @@ def register_api(app, csrf=None):  # type: ignore[no-untyped-def]
     from .report_api import report_bp
     from .spider_api import spider_bp
     from .v1_analysis import v1_analysis_bp
-    # isort: on
 
-    # 数据蓝图（A1 已收敛至 /api，保留在此统一注册以便后续进一步合并到单蓝图）
-    # 注意：导入失败不再静默跳过——ImportError 打 ERROR 日志后降级，
+    # 数据蓝图导入失败不再静默跳过——ImportError 打 ERROR 日志后降级，
     # 其他异常直接抛给 create_app fail-fast，避免整组接口消失无告警。
     try:
-        from views.data.data_api import db as data_bp
+        from views.api.data_api import db as data_bp
     except ImportError as exc:  # pragma: no cover - 缺失依赖时降级为不注册
         import logging as _logging
 

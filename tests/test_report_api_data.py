@@ -110,3 +110,41 @@ def test_report_data_uses_real_sentiment_distribution(client, monkeypatch):
     assert summary["neutral_count"] == 1
     assert summary["negative_count"] == 1
     assert payload["sentiment_analysis"]["正面情感占比"] == "33.3%"
+
+def test_report_generate_with_real_data_returns_200(client):
+    """回归：报告 meta 必须携带 time_range，否则真实数据一有量就 500。
+
+    此前 report_api 用 real_meta(topic=..., data_count=...) 构造 meta 却没有传
+    time_range，而 data_provenance 的契约要求 data_count > 0 时必须声明数据范围，
+    于是 PDF 生成成功后抛 ValueError，/api/report/generate 恒返回 500。
+    空库测试覆盖不到（data_count=0 时契约不校验），故此处显式用非空数据回归。
+    """
+    payload = {
+        "title": "舆情报告",
+        "format": "pdf",
+        "template": "standard",
+        "data": {
+            "summary": {"total_articles": 12, "total_comments": 34},
+            "sentiment_analysis": {},
+            "hot_topics": [],
+            "alerts": [],
+            "trend": [
+                {"date": "2026-02-15", "count": 10},
+                {"date": "2026-02-21", "count": 20},
+            ],
+        },
+    }
+    response = client.post("/api/report/generate", json=payload, headers=_auth_headers())
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["code"] == 200
+    meta = body["data"]["meta"]
+    assert meta["data_count"] == 46
+    # 合规要求 #5：来源 / 数据范围 / 局限性 / 生成时间
+    assert meta["source_type"] == "real"
+    assert meta["time_range"]["start"] is not None
+    assert meta["time_range"]["end"] is not None
+    assert isinstance(meta["generated_at"], str)
+    assert isinstance(meta["limitations"], list)
+

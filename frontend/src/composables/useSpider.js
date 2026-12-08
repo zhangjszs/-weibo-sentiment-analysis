@@ -8,6 +8,7 @@ import {
   clearCache,
 } from '@/api/spider'
 import echarts from '@/utils/echarts'
+import { getLogLevel } from '@/utils'
 
 export function useSpider() {
   const overview = reactive({
@@ -223,12 +224,6 @@ export function useSpider() {
       ],
     }
     trendChart.setOption(option)
-  }
-  function getLogLevel(line) {
-    if (line.includes('ERROR') || line.includes('CRITICAL')) return 'log-error'
-    if (line.includes('WARNING')) return 'log-warn'
-    if (line.includes('INFO')) return 'log-info'
-    return 'log-debug'
   }
   onMounted(async () => {
     await Promise.all([loadOverview(), loadLogs()])

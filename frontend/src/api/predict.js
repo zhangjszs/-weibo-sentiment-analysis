@@ -25,12 +25,3 @@ export function getModelInfo() {
     loadingOptions: { text: '获取模型信息...' },
   })
 }
-
-export function retrainModel(params = {}) {
-  return request({
-    url: '/api/model/retrain',
-    method: 'post',
-    data: params,
-    loadingOptions: { text: '模型训练中...' },
-  })
-}

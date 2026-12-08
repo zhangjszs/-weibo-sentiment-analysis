@@ -9,7 +9,6 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Generator
 from datetime import datetime
 from typing import Any
 
@@ -452,24 +451,3 @@ def get_task_progress(self, task_id: str) -> dict[str, Any]:
     result = AsyncResult(task_id, app=celery_app)
     return _build_task_response(result, task_id)
 
-
-def search_weibo_generator(keyword: str, page_num: int) -> Generator[dict, None, None]:
-    """生成器版本的微博搜索（用于实时进度反馈）"""
-    from spider.config import get_config_manager
-    from spider.spiderContent import init, parse_json
-
-    init()
-    config = get_config_manager()
-    search_url = "https://weibo.com/ajax/statuses/search"
-
-    for page in range(1, page_num + 1):
-        valid_statuses, error = _fetch_search_page(
-            config, search_url, keyword, page, "generator"
-        )
-        if valid_statuses:
-            parse_json(valid_statuses, f"搜索:{keyword}")
-            yield {"page": page, "count": len(valid_statuses), "status": "success"}
-        elif error:
-            yield {"page": page, "count": 0, "status": "error", "error": error}
-        else:
-            yield {"page": page, "count": 0, "status": "no_data"}

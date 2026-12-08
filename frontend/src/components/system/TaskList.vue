@@ -181,6 +181,7 @@
 
 <script setup>
   import { Refresh, Search } from '@element-plus/icons-vue'
+  import { getLogLevel } from '@/utils'
 
   defineProps({
     spiderHistory: {
@@ -238,13 +239,6 @@
     'removeRecent',
     'selectRecent',
   ])
-
-  function getLogLevel(line) {
-    if (line.includes('ERROR') || line.includes('CRITICAL')) return 'log-error'
-    if (line.includes('WARNING')) return 'log-warn'
-    if (line.includes('INFO')) return 'log-info'
-    return 'log-debug'
-  }
 </script>
 
 <style lang="scss" scoped>

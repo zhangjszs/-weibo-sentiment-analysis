@@ -33,10 +33,6 @@ export function getReportData(params = {}) {
   })
 }
 
-export function getDemoData() {
-  return getReportData({ demo: true })
-}
-
 export function downloadReport(filename) {
   return `/api/report/download/${encodeURIComponent(filename)}`
 }
