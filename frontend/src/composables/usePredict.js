@@ -94,15 +94,6 @@ export function usePredict() {
     return types[label] || 'info'
   }
 
-  const getSentimentClass = (label) => {
-    const classes = {
-      positive: 'text-success',
-      neutral: 'text-muted',
-      negative: 'text-danger',
-    }
-    return classes[label] || ''
-  }
-
   const getScoreColor = (score) => {
     if (score > 0.6) return '#10B981'
     if (score < 0.4) return '#EF4444'
@@ -285,7 +276,6 @@ export function usePredict() {
     gaugeChartOptions,
     getSentimentTagType,
     getSentimentLabel,
-    getSentimentClass,
     getScoreColor,
     getScoreClass,
     getEmotionTagType,

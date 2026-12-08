@@ -24,7 +24,6 @@ logger = logging.getLogger(__name__)
 # - 写：POST/PUT/DELETE /rules*、POST /read-all|test|evaluate → admin
 alert_bp = Blueprint("alert", __name__, url_prefix=API_PREFIX + "/alert")
 
-bp = alert_bp  # 兼容旧引用：from views.api.alert_api import bp
 
 
 @alert_bp.route("/rules", methods=["GET"])
@@ -251,7 +250,7 @@ def test_alert():
         alert_type = get_bounded_str(data.get("type", "info"), max_length=20)
         message = sanitize_text(data.get("message", "这是一条测试预警"), max_length=500)
 
-        from utils.websocket_server import ws_manager
+        from services.websocket_service import websocket_service
 
         test_alert_data = {
             "id": "test_" + datetime.now().strftime("%Y%m%d%H%M%S"),
@@ -266,7 +265,7 @@ def test_alert():
             "is_read": False,
         }
 
-        ws_manager.broadcast_alert(test_alert_data)
+        websocket_service.send_alert(test_alert_data)
 
         return ok({"alert": test_alert_data}, msg="测试预警已发送"), 200
 

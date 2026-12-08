@@ -6,10 +6,11 @@
 #     --extra-index-url https://download.pytorch.org/whl/cpu
 # 说明：版本号与拆分前 requirements.txt 内完全一致（verbatim 迁移，
 #   零漂移）；CI 先装本层再装基础层；Docker/部署脚本两层都装（见各调用方）。
+#
+# 注：scikit-learn 已移至基础层 requirements.txt——src/model/* 在模块级 import
+#   sklearn，且 model_utils 会被 SklearnBackend 在运行时反序列化加载，属运行时
+#   依赖；本层不再重复声明，保持单一真相源。
 # ===========================================
-
-# 科学计算核心（大包）
-scikit-learn~=1.6.1
 
 # BERT 情感分析（Phase 3，大包）
 transformers~=5.24

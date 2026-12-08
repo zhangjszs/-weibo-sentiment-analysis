@@ -13,7 +13,12 @@ from flask import Blueprint, request
 from repositories.repost_repository import RepostRepository
 from services.propagation_analyzer import PropagationAnalyzer
 from utils.api_response import error, ok
-from utils.data_provenance import demo_meta, provenance_response, real_meta
+from utils.data_provenance import (
+    demo_meta,
+    derive_time_range,
+    provenance_response,
+    real_meta,
+)
 from utils.rate_limiter import rate_limit
 from utils.request_validation import (
     get_bounded_str,
@@ -28,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 propagation_bp = Blueprint("propagation", __name__, url_prefix=API_PREFIX + "/propagation")
 
-bp = propagation_bp  # 兼容旧引用：from views.api.propagation_api import bp
 _REPOSTS_TABLE_MISSING = False
 
 
@@ -209,7 +213,12 @@ def analyze_propagation(article_id: str):
 
         summary = analyzer.get_summary()
 
-        meta = demo_meta(topic=article_id, data_count=node_count) if effective_demo_mode else real_meta(topic=article_id, data_count=node_count)
+        time_range = derive_time_range(reposts, "post_time", "created_at")
+        meta = (
+            demo_meta(topic=article_id, data_count=node_count, time_range=time_range)
+            if effective_demo_mode
+            else real_meta(topic=article_id, data_count=node_count, time_range=time_range)
+        )
 
         return provenance_response(
             {
@@ -248,7 +257,12 @@ def get_propagation_graph(article_id: str):
         graph_data["demo_mode"] = effective_demo_mode
         graph_data["data_source"] = data_source
 
-        meta = demo_meta(topic=article_id, data_count=node_count) if effective_demo_mode else real_meta(topic=article_id, data_count=node_count)
+        time_range = derive_time_range(reposts, "post_time", "created_at")
+        meta = (
+            demo_meta(topic=article_id, data_count=node_count, time_range=time_range)
+            if effective_demo_mode
+            else real_meta(topic=article_id, data_count=node_count, time_range=time_range)
+        )
 
         return provenance_response(graph_data, meta), 200
 
@@ -278,7 +292,12 @@ def get_kol_analysis(article_id: str):
         kol_nodes = analyzer.get_kol_nodes()
         user_ranking = analyzer.get_user_influence_ranking(20)
 
-        meta = demo_meta(topic=article_id, data_count=node_count) if effective_demo_mode else real_meta(topic=article_id, data_count=node_count)
+        time_range = derive_time_range(reposts, "post_time", "created_at")
+        meta = (
+            demo_meta(topic=article_id, data_count=node_count, time_range=time_range)
+            if effective_demo_mode
+            else real_meta(topic=article_id, data_count=node_count, time_range=time_range)
+        )
 
         return provenance_response(
             {

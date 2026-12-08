@@ -148,7 +148,7 @@ class TestLoginAPI:
 
     def test_api_login_sets_auth_cookie(self, client, monkeypatch):
         """测试 API 登录成功时写入 HttpOnly 认证 Cookie"""
-        import views.api.api as api_module
+        import views.api._shared as api_module
 
         monkeypatch.setattr(
             api_module.auth_service,

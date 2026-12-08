@@ -1,21 +1,5 @@
 import request from '@/api'
 
-export function getHomeStats() {
-  return request({
-    url: '/api/getHomeData',
-    method: 'get',
-    loadingOptions: { text: '加载首页数据...' },
-  })
-}
-
-export function getTodayStats() {
-  return request({
-    url: '/api/stats/today',
-    method: 'get',
-    loadingOptions: { text: '加载今日统计...' },
-  })
-}
-
 export function getHotWords(hotWord = '') {
   return request({
     url: '/api/getTableData',

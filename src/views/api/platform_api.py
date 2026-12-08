@@ -15,6 +15,7 @@ from services.platform_collectors import PlatformCollectorFactory
 from utils.api_response import error, ok
 from utils.data_provenance import (
     demo_meta,
+    derive_time_range,
     experimental_meta,
     provenance_response,
     real_meta,
@@ -28,7 +29,6 @@ logger = logging.getLogger(__name__)
 
 platform_bp = Blueprint("platform", __name__, url_prefix=API_PREFIX + "/platform")
 
-bp = platform_bp  # 兼容旧引用：from views.api.platform_api import bp
 
 PLATFORM_META = {
     "weibo": {"name": "微博", "icon": "📱"},
@@ -270,21 +270,25 @@ def get_platform_data(platform: str):
     page_data = all_data[start:end]
 
     # Build provenance meta.
+    time_range = derive_time_range(all_data, "published_at", "created_at", "date")
     if effective_demo_mode:
         meta = demo_meta(
             topic=platform,
             data_count=len(all_data),
+            time_range=time_range,
         )
     elif data_source.endswith("_fallback") or data_source.endswith("_error"):
         meta = experimental_meta(
             topic=platform,
             data_count=len(all_data),
+            time_range=time_range,
             source_name=f"{platform}_fallback",
         )
     else:
         meta = real_meta(
             topic=platform,
             data_count=len(all_data),
+            time_range=time_range,
         )
 
     return provenance_response(

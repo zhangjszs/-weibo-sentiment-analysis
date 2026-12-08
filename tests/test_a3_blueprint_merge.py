@@ -126,8 +126,8 @@ class TestApiRoutesStillRespond:
     def test_protected_routes_with_auth_not_404(self, authed_client, monkeypatch):
         # 用 mock 避免真实 DB/外部服务，同时验证路由已注册且鉴权通过后不 404
         import views.api._shared as shared
+        import views.api.data_api as data_api
         import views.api.spider_api as spider_api
-        import views.data.data_api as data_api
         from services import alert_service as alert_service_mod  # noqa: F401
 
         # mock data_api 相关

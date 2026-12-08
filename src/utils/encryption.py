@@ -72,14 +72,3 @@ def decrypt_value(ciphertext):
         return plaintext.decode("utf-8")
     except InvalidToken as exc:
         raise ValueError("解密失败：密文无效或密钥不匹配") from exc
-
-
-def is_encrypted(value):
-    """检查值是否已加密（Fernet token 格式）"""
-    if not value or len(value) < 50:
-        return False
-    try:
-        _get_fernet().decrypt(value.encode("utf-8"))
-        return True
-    except Exception:
-        return False

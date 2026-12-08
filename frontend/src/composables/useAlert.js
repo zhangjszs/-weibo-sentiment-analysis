@@ -1,6 +1,5 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Warning, CircleCloseFilled, InfoFilled } from '@element-plus/icons-vue'
 import {
   getAlertHistory,
   getAlertStats,
@@ -10,6 +9,8 @@ import {
   markAllAlertsRead,
   testAlert,
 } from '@/api/alert'
+import { formatTime } from '@/utils'
+import { getLevelLabel, getLevelTagType, getTypeLabel } from '@/utils/alertLevels'
 
 export function useAlert() {
   const loading = ref(false)
@@ -40,58 +41,6 @@ export function useAlert() {
     cooldown_minutes: 30,
     conditions: {},
   })
-
-  const getLevelIcon = (level) => {
-    const icons = {
-      info: InfoFilled,
-      warning: Warning,
-      danger: CircleCloseFilled,
-      critical: CircleCloseFilled,
-    }
-    return icons[level] || InfoFilled
-  }
-
-  const getLevelClass = (level) => {
-    return `level-${level}`
-  }
-
-  const getLevelTagType = (level) => {
-    const types = {
-      info: 'info',
-      warning: 'warning',
-      danger: 'danger',
-      critical: 'danger',
-    }
-    return types[level] || 'info'
-  }
-
-  const getLevelLabel = (level) => {
-    const labels = {
-      info: '信息',
-      warning: '警告',
-      danger: '危险',
-      critical: '严重',
-    }
-    return labels[level] || level
-  }
-
-  const getTypeLabel = (type) => {
-    const labels = {
-      volume_spike: '讨论量激增',
-      negative_surge: '负面激增',
-      sentiment_shift: '情感突变',
-      hot_topic: '热点话题',
-      keyword_match: '关键词匹配',
-      custom: '自定义',
-    }
-    return labels[type] || type
-  }
-
-  const formatTime = (timeStr) => {
-    if (!timeStr) return ''
-    const date = new Date(timeStr)
-    return date.toLocaleString()
-  }
 
   const alertsError = ref(null)
   const statsLoading = ref(false)
@@ -234,7 +183,6 @@ export function useAlert() {
 
   return {
     loading,
-    alertsLoading: loading,
     alertsError,
     retryAlerts,
     statsLoading,
@@ -257,8 +205,6 @@ export function useAlert() {
     creating,
     testForm,
     ruleForm,
-    getLevelIcon,
-    getLevelClass,
     getLevelTagType,
     getLevelLabel,
     getTypeLabel,

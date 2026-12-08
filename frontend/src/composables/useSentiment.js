@@ -10,13 +10,11 @@ export function useSentiment() {
     neutral: 0,
     negative: 0,
   })
-  const sentimentData = ref([])
   const trendData = ref([])
   const keywords = ref([])
 
   const currentPage = ref(1)
   const pageSize = ref(10)
-  const total = ref(0)
   const filters = ref({ sentiment: '', keyword: '', dateRange: [] })
 
   const sentimentPieRef = ref(null)
@@ -402,7 +400,6 @@ export function useSentiment() {
         rawList.value = data.list || []
         trendData.value = data.trend || { dates: [], positive: [], neutral: [], negative: [] }
         keywords.value = data.keywords || []
-        total.value = data.total || 0
         currentPage.value = 1
       }
     } catch {
@@ -450,12 +447,10 @@ export function useSentiment() {
     loading,
     rawList,
     sentimentStats,
-    sentimentData,
     trendData,
     keywords,
     currentPage,
     pageSize,
-    total,
     filters,
     sentimentPieRef,
     trendChartRef,
@@ -468,7 +463,6 @@ export function useSentiment() {
     getSentimentType,
     getScoreClass,
     getEmotionType,
-    filteredList,
     filteredTotal,
     pagedList,
     loadData,
