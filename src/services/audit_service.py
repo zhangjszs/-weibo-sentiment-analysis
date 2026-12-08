@@ -13,19 +13,6 @@ from utils.query import querys
 
 logger = SafeLogger("audit_service", logging.INFO)
 
-# 允许的审计事件类型
-VALID_ACTIONS = {
-    "login",
-    "logout",
-    "register",
-    "change_password",
-    "export_report",
-    "delete_data",
-    "spider_start",
-    "config_change",
-}
-
-
 # 已知审计事件类型
 VALID_ACTIONS = {
     "login",

@@ -89,7 +89,7 @@ def test_propagation_analyze_returns_404_without_real_data(authed_client, monkey
 @pytest.mark.api
 def test_get_article_data_uses_aggregated_type_query(authed_client, monkeypatch):
     import utils.getPublicData as public_data
-    import views.data.data_api as data_api
+    import views.api.data_api as data_api
 
     monkeypatch.setattr(data_api.getEchartsData, "getTypeList", lambda: ["news", "blog"])
     monkeypatch.setattr(
@@ -129,7 +129,7 @@ def test_get_article_data_uses_aggregated_type_query(authed_client, monkeypatch)
 
 @pytest.mark.api
 def test_get_ip_data_does_not_invent_private_ips(authed_client, monkeypatch):
-    import views.data.data_api as data_api
+    import views.api.data_api as data_api
 
     monkeypatch.setattr(
         data_api.getEchartsData,
@@ -166,7 +166,7 @@ def test_get_ip_data_does_not_invent_private_ips(authed_client, monkeypatch):
 @pytest.mark.api
 def test_get_yuqing_data_uses_real_batch_sentiment_results(authed_client, monkeypatch):
     import services.sentiment_service as sentiment_service
-    import views.data.data_api as data_api
+    import views.api.data_api as data_api
 
     monkeypatch.setattr(data_api, "get_cached_data", lambda cache_key, timeout: None)
     monkeypatch.setattr(data_api, "set_cached_data", lambda cache_key, data, timeout: None)
@@ -216,7 +216,7 @@ def test_get_yuqing_data_uses_real_batch_sentiment_results(authed_client, monkey
 def test_get_yuqing_data_does_not_full_scan_comments(authed_client, monkeypatch):
     import services.sentiment_service as sentiment_service
     import utils.getPublicData as public_data
-    import views.data.data_api as data_api
+    import views.api.data_api as data_api
 
     monkeypatch.setattr(data_api, "get_cached_data", lambda cache_key, timeout: None)
     monkeypatch.setattr(data_api, "set_cached_data", lambda cache_key, data, timeout: None)
@@ -263,7 +263,7 @@ def test_get_yuqing_data_does_not_full_scan_comments(authed_client, monkeypatch)
 def test_get_comment_data_uses_query_aggregations(authed_client, monkeypatch):
     import services.sentiment_service as sentiment_service
     import utils.getPublicData as public_data
-    import views.data.data_api as data_api
+    import views.api.data_api as data_api
 
     monkeypatch.setattr(data_api, "get_cached_data", lambda cache_key, timeout: None)
     monkeypatch.setattr(data_api, "set_cached_data", lambda cache_key, data, timeout: None)

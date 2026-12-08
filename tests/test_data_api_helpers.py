@@ -8,7 +8,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 
-from views.data.data_api import (  # noqa: E402
+from views.api.data_api import (  # noqa: E402
     _extract_hour_from_value,
     _normalize_hot_word,
     _normalize_region_name,

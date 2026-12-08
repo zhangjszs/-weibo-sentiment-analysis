@@ -210,6 +210,7 @@
     downloadReport,
     previewReport,
   } from '@/api/report'
+  import { formatTime } from '@/utils'
 
   const generating = ref(false)
   const generatingAll = ref(false)
@@ -257,11 +258,6 @@
     if (source === 'demo_fallback') return '真实数据不可用，已回退演示数据'
     return useDemoData.value ? '演示数据' : '真实数据'
   })
-
-  const formatTime = (timeStr) => {
-    if (!timeStr) return ''
-    return new Date(timeStr).toLocaleString()
-  }
 
   const fetchTemplates = async () => {
     templatesLoading.value = true

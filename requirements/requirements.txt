@@ -24,12 +24,12 @@ Flask~=3.1.0
 SQLAlchemy~=2.0.40
 alembic>=1.13.0         # 单次数据库迁移（Compose web 镜像也需要）
 requests~=2.32.0
-Flask-DebugToolbar>=0.11.1
 # werkzeug / urllib3 不再显式钉死，随 Flask / requests 自行解析
 
 # 异步任务队列（Celery 5.3 / Redis 5.0）
 celery[redis]~=5.3.6
 redis~=5.0.1
+kombu>=5.3.4,<6.0     # Celery 传输层；src/services/*_task_service.py 直接 import kombu.exceptions
 
 # 数据校验和熔断器
 pydantic~=2.5.3
@@ -40,7 +40,6 @@ pybloom-live==4.0.0
 
 # 其他工具
 python-dotenv==1.2.4
-prometheus-client==0.26.0
 # 可观测性（OTel，#99；均为轻量纯 Python 包，默认关闭零开销）
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
@@ -48,10 +47,7 @@ opentelemetry-exporter-otlp==1.45.2
 opentelemetry-instrumentation-flask==0.66b2
 flask-cors>=4.0.0
 gunicorn==22.0.0
-gevent==23.9.1
 flask-socketio>=5.3.6
-python-socketio>=5.9.0
-python-engineio>=4.8.0
 PyJWT>=2.15.1
 
 # 安全与密码
@@ -72,11 +68,16 @@ joblib>=1.0
 seaborn>=0.12
 emoji>=2.0
 
-# 说明：重型 ML 依赖（torch / transformers / scikit-learn 等）已拆至
+# 机器学习运行时：src/model/model_utils.py 与 trainModel.py 在模块级 import
+# sklearn，且 model_utils 会被 SklearnBackend 在运行时反序列化加载——属于运行时
+# 依赖而非仅训练依赖，故由基础层声明（此前只在 ml / ci 层，仅装基础层会 ImportError）
+scikit-learn~=1.6.1
+
+# 说明：重型 ML 依赖（torch / transformers / onnxruntime / optimum 等）已拆至
 # requirements-ml.txt（#90 CI 依赖分层），本文件不再重复声明；
 # 需全量安装时两层都装（CI / Dockerfile / scripts/deploy.py 均已同步）。
+# scikit-learn 是唯一例外——它同时是基础层的运行时依赖。
 
 # 其他工具
-jsonpath>=0.82
 # 构建工具不钉死版本，由 pip 自行解析
 # wheel / setuptools 不再显式约束（旧版本 wheel==0.46.3 是无效版本号）

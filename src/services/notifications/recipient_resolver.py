@@ -3,15 +3,11 @@
 
 import logging
 from dataclasses import dataclass, field
-from datetime import (
-    datetime,  # noqa: F401  # kept for re-export; logic uses dynamic import
-)
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
 logger = logging.getLogger("services.notification_service")
-
-LEVEL_ORDER: dict["NotificationLevel", int] = {}
 
 
 class NotificationChannel(Enum):
@@ -86,14 +82,9 @@ class NotificationRecipient:
         """Check whether the current time falls within quiet hours."""
         if not self.quiet_hours:
             return False
-        # Use dynamic lookup so tests patching services.notification_service.datetime work
-        try:
-            import services.notification_service as _ns
-
-            _dt = _ns.datetime  # type: ignore[attr-defined]
-        except Exception:
-            _dt = datetime
-        now_time = _dt.now().strftime("%H:%M")
+        # 模块级 datetime：测试直接 patch 本模块的 datetime 即可固定"当前时间"，
+        # 无需再绕道兼容层做动态查找。
+        now_time = datetime.now().strftime("%H:%M")
         start = self.quiet_hours.get("start", "00:00")
         end = self.quiet_hours.get("end", "00:00")
         if start <= end:

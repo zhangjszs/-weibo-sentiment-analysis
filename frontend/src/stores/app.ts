@@ -4,7 +4,6 @@ import { ref, watch } from 'vue'
 export const useAppStore = defineStore('app', () => {
   const sidebarCollapsed = ref(false)
   const theme = ref(localStorage.getItem('weibo_theme') || 'light')
-  const device = ref('desktop')
 
   function toggleTheme() {
     theme.value = theme.value === 'light' ? 'dark' : 'light'
@@ -37,7 +36,6 @@ export const useAppStore = defineStore('app', () => {
   return {
     sidebarCollapsed,
     theme,
-    device,
     toggleTheme,
     setTheme,
     toggleSidebar,

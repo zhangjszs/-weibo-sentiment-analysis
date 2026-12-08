@@ -20,7 +20,9 @@ Typical usage::
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import Any
 
 # Default model identity — populated from the running config or fallback.
 _DEFAULT_MODEL_NAME = os.getenv("ANALYSIS_MODEL_NAME", "snownlp + rule-based")
@@ -95,10 +97,49 @@ class AnalysisMeta:
         }
 
 
+def derive_time_range(
+    items: Iterable[Any],
+    *keys: str,
+) -> tuple[datetime, datetime]:
+    """从记录列表推导 ``(start, end)`` 时间窗。
+
+    依次尝试 *keys* 中的字段名，取所有可解析时间的最小/最大值。
+    解析不出任何时间时退化为「当前时刻」窗口——合成数据与无时间粒度的
+    采集载荷都没有更细的时间信息，以当前时刻表示其采集时点。
+
+    provenance 契约要求 ``data_count > 0`` 时必须给出 ``time_range``，
+    各 API 端点据此声明本次响应的数据窗口。
+    """
+    parsed: list[datetime] = []
+    for item in items:
+        raw: Any = None
+        if isinstance(item, dict):
+            for key in keys:
+                if item.get(key):
+                    raw = item[key]
+                    break
+        elif isinstance(item, (datetime, str)):
+            raw = item
+        if raw is None:
+            continue
+        if isinstance(raw, str):
+            try:
+                raw = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+        if not isinstance(raw, datetime):
+            continue
+        parsed.append(raw if raw.tzinfo is not None else raw.replace(tzinfo=UTC))
+    if not parsed:
+        now = datetime.now(UTC)
+        return (now, now)
+    return (min(parsed), max(parsed))
+
+
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------
-
+#
 
 def _now() -> datetime:
     return datetime.now(UTC)

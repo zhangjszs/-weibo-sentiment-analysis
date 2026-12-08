@@ -19,7 +19,7 @@ class TestNotificationRecipient:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
         )
@@ -38,7 +38,7 @@ class TestNotificationRecipient:
 
     def test_can_receive_enabled(self):
         """测试启用状态"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -57,7 +57,7 @@ class TestNotificationRecipient:
 
     def test_can_receive_disabled(self):
         """测试禁用状态"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -76,7 +76,7 @@ class TestNotificationRecipient:
 
     def test_can_receive_level_filter(self):
         """测试级别过滤"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -104,7 +104,7 @@ class TestNotificationRecipient:
 
     def test_can_receive_channel_filter(self):
         """测试渠道过滤"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -130,7 +130,7 @@ class TestNotificationMessage:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -155,7 +155,7 @@ class TestNotificationMessage:
 
     def test_to_dict(self):
         """测试序列化"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -186,7 +186,7 @@ class TestNotificationTemplate:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationTemplate,
         )
@@ -204,7 +204,7 @@ class TestNotificationTemplate:
 
     def test_render(self):
         """测试模板渲染"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationTemplate,
         )
@@ -237,7 +237,7 @@ class TestNotificationQueue:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         queue = NotificationQueue(max_size=100)
 
@@ -246,7 +246,7 @@ class TestNotificationQueue:
 
     def test_enqueue_dequeue(self):
         """测试入队出队"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -275,7 +275,7 @@ class TestNotificationQueue:
 
     def test_retry_queue(self):
         """测试重试队列"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -302,7 +302,7 @@ class TestNotificationQueue:
 
     def test_get_stats(self):
         """测试统计"""
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         queue = NotificationQueue()
         stats = queue.get_stats()
@@ -317,7 +317,7 @@ class TestEmailSender:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import EmailSender
+        from services.notifications import EmailSender
 
         sender = EmailSender(
             {
@@ -335,7 +335,7 @@ class TestEmailSender:
         """测试无效邮箱"""
         import socket
 
-        from services.notification_service import EmailSender
+        from services.notifications import EmailSender
         sender = EmailSender({"smtp_host": "invalid.host", "smtp_port": 465})
 
         with patch(
@@ -352,7 +352,7 @@ class TestSMSSender:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import SMSSender
+        from services.notifications import SMSSender
 
         sender = SMSSender(
             {
@@ -367,7 +367,7 @@ class TestSMSSender:
 
     def test_send_mock(self):
         """测试模拟发送"""
-        from services.notification_service import SMSSender
+        from services.notifications import SMSSender
 
         sender = SMSSender()
         success, error = sender.send("13800138000", "测试短信内容")
@@ -376,7 +376,7 @@ class TestSMSSender:
 
     def test_send_batch(self):
         """测试批量发送"""
-        from services.notification_service import SMSSender
+        from services.notifications import SMSSender
 
         sender = SMSSender()
         phones = ["13800138001", "13800138002", "13800138003"]
@@ -392,7 +392,7 @@ class TestNotificationService:
 
     def test_init(self):
         """测试初始化"""
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
 
@@ -403,7 +403,7 @@ class TestNotificationService:
 
     def test_add_remove_recipient(self):
         """测试添加移除接收人"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -427,7 +427,7 @@ class TestNotificationService:
 
     def test_create_notification(self):
         """测试创建通知"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -459,7 +459,7 @@ class TestNotificationService:
 
     def test_queue_notification(self):
         """测试队列通知"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -492,7 +492,7 @@ class TestNotificationService:
 
     def test_handle_alert_uses_rule_channels(self):
         """测试预警事件会按规则渠道入队通知"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -526,7 +526,7 @@ class TestNotificationService:
 
     def test_sync_admin_recipients_adds_websocket_channel(self):
         """测试管理员同步会创建默认 WebSocket 接收人"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -552,7 +552,7 @@ class TestNotificationService:
 
     def test_get_stats(self):
         """测试获取统计"""
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         stats = service.get_stats()
@@ -564,7 +564,7 @@ class TestNotificationService:
 
     def test_start_stop(self):
         """测试启动停止"""
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
 
@@ -580,7 +580,7 @@ class TestIntegration:
 
     def test_full_notification_flow(self):
         """测试完整通知流程"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -628,13 +628,13 @@ class TestParseLevel:
     """测试 _parse_level（service.py 59-64）"""
 
     def test_valid_level(self):
-        from services.notification_service import NotificationLevel, _parse_level
+        from services.notifications import NotificationLevel, _parse_level
 
         assert _parse_level("warning") == NotificationLevel.WARNING
         assert _parse_level("critical") == NotificationLevel.CRITICAL
 
     def test_invalid_level_defaults_warning(self):
-        from services.notification_service import NotificationLevel, _parse_level
+        from services.notifications import NotificationLevel, _parse_level
 
         assert _parse_level("nonexistent") == NotificationLevel.WARNING
         assert _parse_level("") == NotificationLevel.WARNING
@@ -645,8 +645,8 @@ class TestQuietHours:
 
     @staticmethod
     def _patch_time(monkeypatch, hhmm):
-        """将 notification_service.datetime.now().strftime() 固定为 hhmm"""
-        from services import notification_service as ns
+        """将 recipient_resolver.datetime.now().strftime() 固定为 hhmm"""
+        from services.notifications import recipient_resolver as ns
 
         class _FakeNow:
             def strftime(self, fmt):
@@ -661,7 +661,7 @@ class TestQuietHours:
 
     @staticmethod
     def _recipient(quiet_hours):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
         )
@@ -699,7 +699,7 @@ class TestQuietHours:
 
     def test_can_receive_blocked_by_quiet_hours(self, monkeypatch):
         """免打扰时段内 can_receive 应返回 False（service.py 92-93）"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
         )
@@ -717,7 +717,7 @@ class TestEmailSenderAdvanced:
 
     def test_send_plain_text(self):
         """html=False 分支（195）"""
-        from services.notification_service import EmailSender
+        from services.notifications import EmailSender
 
         sender = EmailSender({"smtp_host": "smtp.test.com", "smtp_port": 465})
         with patch("smtplib.SMTP_SSL") as mock_ssl:
@@ -727,7 +727,7 @@ class TestEmailSenderAdvanced:
 
     def test_send_starttls_success(self):
         """use_ssl=False 走 SMTP + starttls 成功路径（200-208）"""
-        from services.notification_service import EmailSender
+        from services.notifications import EmailSender
 
         sender = EmailSender(
             {"smtp_host": "smtp.test.com", "smtp_port": 587, "use_ssl": False}
@@ -743,7 +743,7 @@ class TestEmailSenderAdvanced:
 
     def test_send_smtp_exception(self):
         """SMTPException 分支（211-212）"""
-        from services.notification_service import EmailSender
+        from services.notifications import EmailSender
 
         sender = EmailSender({"smtp_host": "smtp.test.com", "smtp_port": 465})
         with patch("smtplib.SMTP_SSL") as mock_ssl:
@@ -760,7 +760,7 @@ class TestSMSSenderError:
 
     def test_send_connection_error(self, monkeypatch):
         """logger.info 抛 ConnectionError 应被捕获并返回失败"""
-        from services import notification_service as ns
+        from services.notifications import channels as ns
 
         monkeypatch.setattr(
             ns.logger,
@@ -778,7 +778,7 @@ class TestNotificationQueueAdvanced:
 
     @staticmethod
     def _make_message(mid="m"):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -796,7 +796,7 @@ class TestNotificationQueueAdvanced:
         )
 
     def test_enqueue_full(self):
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         queue = NotificationQueue(max_size=1)
         assert queue.enqueue(self._make_message("1")) is True
@@ -804,7 +804,7 @@ class TestNotificationQueueAdvanced:
         assert queue.size() == 1
 
     def test_enqueue_retry_full(self):
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         queue = NotificationQueue(max_size=1)
         assert queue.enqueue_retry(self._make_message("1")) is True
@@ -812,12 +812,12 @@ class TestNotificationQueueAdvanced:
         assert queue.retry_size() == 1
 
     def test_get_retry_message_empty(self):
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         assert NotificationQueue().get_retry_message() is None
 
     def test_mark_sent_mark_failed(self):
-        from services.notification_service import NotificationQueue
+        from services.notifications import NotificationQueue
 
         queue = NotificationQueue()
         queue.mark_sent()
@@ -831,7 +831,7 @@ class TestNormalizeChannels:
     """测试渠道规范化（service.py 457-476）"""
 
     def test_mixed_valid_invalid(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -843,14 +843,14 @@ class TestNormalizeChannels:
         assert result == [NotificationChannel.EMAIL, NotificationChannel.SMS]
 
     def test_empty(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         assert service._normalize_channels(None) == []
         assert service._normalize_channels([]) == []
 
     def test_dedup(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -870,7 +870,7 @@ class TestResolveChannels:
     """
 
     def test_explicit_channels(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -883,7 +883,7 @@ class TestResolveChannels:
     def test_fallback_to_rule(self, alert_db):
         """alert_data 无 notification_channels 但有 rule_id → 从 DB 取规则渠道"""
         from models.alert import AlertLevel, AlertRule, AlertType
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -905,7 +905,7 @@ class TestResolveChannels:
 
     def test_rule_not_found_returns_websocket(self, alert_db):
         """规则不存在时 _fetch_rule_channels 返回 None → 回退 WEBSOCKET"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -916,7 +916,7 @@ class TestResolveChannels:
         ]
 
     def test_no_channels_no_rule(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -927,7 +927,7 @@ class TestResolveChannels:
     def test_fetch_rule_channels_db_error_returns_none(self, monkeypatch):
         """DB 查询异常时 _fetch_rule_channels 应吞异常返回 None（best-effort）"""
         import database
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         fake_session = MagicMock()
         fake_session.get.side_effect = RuntimeError("db down")
@@ -939,7 +939,7 @@ class TestResolveChannels:
     def test_fetch_rule_channels_returns_rule_channels(self, alert_db):
         """规则存在时直接返回其 notification_channels 配置"""
         from models.alert import AlertLevel, AlertRule, AlertType
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         rule = AlertRule(
             id="rule-ch",
@@ -959,7 +959,7 @@ class TestFetchAdminUsers:
     """测试管理员用户拉取（service.py 506-516）"""
 
     def test_fetch_admin_users(self, monkeypatch):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         fake_repo = MagicMock()
         fake_repo.find_by_username.side_effect = (
@@ -980,21 +980,21 @@ class TestBuildRecipient:
     """测试接收人构建（service.py 518-559）"""
 
     def test_username_not_in_admins(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         result = service._build_recipient({"id": 1, "username": "regular"}, {"admin"})
         assert result is None
 
     def test_user_id_none(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         result = service._build_recipient({"username": "admin"}, {"admin"})
         assert result is None
 
     def test_admin_without_email_skips_email_channel(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1009,7 +1009,7 @@ class TestBuildRecipient:
 
     def test_build_admin_channels_with_existing_no_dup(self):
         """已有渠道时应跳过追加（service.py 557->554）"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -1034,7 +1034,7 @@ class TestMergeRecipients:
     """测试接收人合并（service.py 561-577）"""
 
     def test_skip_none_records(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         synced = service._merge_recipients(
@@ -1043,7 +1043,7 @@ class TestMergeRecipients:
         assert synced == 1
 
     def test_skip_invalid_recipient(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         synced = service._merge_recipients([{"id": 1, "username": "x"}], {"admin"})
@@ -1054,7 +1054,7 @@ class TestSyncAdminRecipientsConfig:
     """测试管理员同步入口（service.py 579-596）"""
 
     def test_admin_usernames_none_uses_config(self, monkeypatch):
-        from services import notification_service as ns
+        from services import notifications as ns
 
         monkeypatch.setattr("config.settings.Config", MagicMock(ADMIN_USERS=["admin1"]))
         records = [{"id": 1, "username": "admin1", "email": "a@b.com"}]
@@ -1065,13 +1065,13 @@ class TestSyncAdminRecipientsConfig:
         assert service.sync_admin_recipients() == 1
 
     def test_empty_admin_usernames(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         assert service.sync_admin_recipients(admin_usernames=set()) == 0
 
     def test_user_records_none_fetches(self, monkeypatch):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         fetched = [{"id": 1, "username": "admin", "email": "a@b.com"}]
@@ -1083,7 +1083,7 @@ class TestAlertBridge:
     """测试预警桥接与回调（service.py 602-626）"""
 
     def test_bind_alert_engine(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         engine = MagicMock()
@@ -1092,7 +1092,7 @@ class TestAlertBridge:
         assert service._alert_bridge_registered is True
 
     def test_bind_alert_engine_duplicate(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         engine = MagicMock()
@@ -1101,7 +1101,7 @@ class TestAlertBridge:
         engine.register_callback.assert_called_once()
 
     def test_register_callback_and_trigger(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -1130,7 +1130,7 @@ class TestAlertBridge:
         assert calls == ["m1"]
 
     def test_trigger_callbacks_swallows_error(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -1164,7 +1164,7 @@ class TestCreateNotificationNoTemplate:
     """测试无模板兜底（service.py 642-645）"""
 
     def test_no_template_falls_back(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -1185,7 +1185,7 @@ class TestCreateNotificationNoTemplate:
         assert message.content == "内容"
 
     def test_invalid_level_defaults_warning(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -1211,7 +1211,7 @@ class TestChannelSenders:
 
     @staticmethod
     def _message(channel, recipient=None):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationLevel,
             NotificationMessage,
             NotificationRecipient,
@@ -1228,7 +1228,7 @@ class TestChannelSenders:
         )
 
     def test_send_email_no_email(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -1243,7 +1243,7 @@ class TestChannelSenders:
         assert "邮箱为空" in error
 
     def test_send_sms_no_phone(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -1263,7 +1263,7 @@ class TestChannelSenders:
         fake_module.websocket_service.socketio = None
         monkeypatch.setitem(sys.modules, "services.websocket_service", fake_module)
 
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1279,7 +1279,7 @@ class TestChannelSenders:
         fake_module.websocket_service.socketio = MagicMock()  # truthy
         monkeypatch.setitem(sys.modules, "services.websocket_service", fake_module)
 
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1294,7 +1294,7 @@ class TestChannelSenders:
 
         monkeypatch.setitem(sys.modules, "services.websocket_service", None)
 
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1309,7 +1309,7 @@ class TestChannelSenders:
         fake_module.websocket_service = MagicMock(spec=[])  # 无 socketio 属性
         monkeypatch.setitem(sys.modules, "services.websocket_service", fake_module)
 
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1319,7 +1319,7 @@ class TestChannelSenders:
         assert success is False
 
     def test_get_channel_sender_all(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationService,
         )
@@ -1341,7 +1341,7 @@ class TestChannelSenders:
 
     def test_send_sms_success(self):
         """_send_sms 手机号存在时应调用 sms_sender.send（service.py 701）"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationRecipient,
             NotificationService,
@@ -1360,7 +1360,7 @@ class TestSendNotification:
 
     @staticmethod
     def _message():
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -1378,7 +1378,7 @@ class TestSendNotification:
         )
 
     def test_send_success(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationService,
             NotificationStatus,
         )
@@ -1393,7 +1393,7 @@ class TestSendNotification:
         assert service.queue.get_stats()["total_sent"] == 1
 
     def test_send_failure(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationService,
             NotificationStatus,
         )
@@ -1413,7 +1413,7 @@ class TestQueueForRecipient:
     """测试入队过滤（service.py 763-791）"""
 
     def test_skips_when_cannot_receive(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -1441,7 +1441,7 @@ class TestQueueForRecipient:
 
     def test_queue_for_recipient_multiple_channels(self):
         """多渠道都能接收时应循环入队（service.py 775->771）"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -1472,7 +1472,7 @@ class TestQueueForRecipient:
 
     def test_queue_for_recipient_skips_when_message_none(self, monkeypatch):
         """create_notification 返回 None 时应跳过入队（service.py 775->771 防御分支）"""
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationRecipient,
@@ -1515,7 +1515,7 @@ class TestWorkerLoop:
 
     @staticmethod
     def _message(retry_count=0):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationChannel,
             NotificationLevel,
             NotificationMessage,
@@ -1534,14 +1534,14 @@ class TestWorkerLoop:
         )
 
     def test_process_pending_message_empty(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         service._process_pending_message()
         assert service.queue.size() == 0
 
     def test_process_pending_message_retry_on_failure(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         service.queue.enqueue(self._message())
@@ -1550,7 +1550,7 @@ class TestWorkerLoop:
         assert service.queue.retry_size() == 1
 
     def test_process_pending_message_no_retry_when_max_exceeded(self):
-        from services.notification_service import (
+        from services.notifications import (
             NotificationService,
         )
 
@@ -1563,13 +1563,13 @@ class TestWorkerLoop:
         assert service.queue.retry_size() == 0
 
     def test_process_retry_message_empty(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         service._process_retry_message()  # 无消息，no-op
 
     def test_process_retry_message_sends(self, monkeypatch):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         message = self._message(retry_count=1)
@@ -1586,7 +1586,7 @@ class TestStartStopEdge:
     """测试启停边界（service.py 822-837）"""
 
     def test_start_when_already_running(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         service.start()
@@ -1596,7 +1596,7 @@ class TestStartStopEdge:
         service.stop()
 
     def test_stop_without_start(self):
-        from services.notification_service import NotificationService
+        from services.notifications import NotificationService
 
         service = NotificationService()
         service.stop()  # _worker_thread 为 None，不应报错

@@ -73,21 +73,6 @@ show_missing = true
 # 阈值贴近现状（实测 ~65%）留 5% 缓冲；改这里即为唯一真相，CI 无需同步。
 fail_under = 60
 
-# ===== MyPy 类型检查配置 (可选) =====
-[tool.mypy]
-python_version = "3.11"
-warn_return_any = true
-warn_unused_configs = true
-ignore_missing_imports = true
-exclude = [
-    "venv",
-    ".venv",
-    "__pycache__",
-    "build",
-    "dist",
-    "tests",
-]
-
 # ===== Ruff 快速代码检查配置 (可选替代 flake8) =====
 [tool.ruff]
 line-length = 88
