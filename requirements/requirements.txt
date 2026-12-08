@@ -17,7 +17,7 @@ numpy~=2.2.3
 PyMySQL==1.2.4
 matplotlib>=3.11.2
 wordcloud==1.9.6
-pillow>=10.0.0
+pillow>=13.0.0
 
 # Web 框架（Flask 3.1 / SQLAlchemy 2.0）
 Flask~=3.1.0
