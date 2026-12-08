@@ -2,7 +2,6 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getSpiderLogs, getSpiderOverview } from '@/api/spider'
 import { getStartupStatus, getTaskStatus } from '@/api/tasks'
-import { formatDateTime, formatDuration } from '@/utils'
 
 export function useTasks() {
   const spiderLoading = ref(false)
@@ -182,13 +181,6 @@ export function useTasks() {
     }
   }
 
-  function getLogLevel(line) {
-    if (line.includes('ERROR') || line.includes('CRITICAL')) return 'log-error'
-    if (line.includes('WARNING')) return 'log-warn'
-    if (line.includes('INFO')) return 'log-info'
-    return 'log-debug'
-  }
-
   onMounted(async () => {
     loadRecent()
     await Promise.all([refreshSpider(), refreshLogs(), refreshStartup()])
@@ -222,12 +214,9 @@ export function useTasks() {
     refreshSpider,
     refreshLogs,
     refreshStartup,
-    formatDateTime,
-    formatDuration,
     removeRecent,
     clearRecent,
     selectRecent,
     queryTask,
-    getLogLevel,
   }
 }

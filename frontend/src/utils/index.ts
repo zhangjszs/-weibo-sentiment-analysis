@@ -44,34 +44,6 @@ export function formatNumber(
   return num.toLocaleString()
 }
 
-export function formatPercent(value?: number | null, decimals = 2): string {
-  if (value === null || value === undefined) return '-%'
-  return (value * 100).toFixed(decimals) + '%'
-}
-
-export function formatDate(date?: DateInput | null, pattern = 'YYYY-MM-DD HH:mm:ss'): string {
-  if (!date) return '-'
-
-  const d = new Date(date)
-  // #140：原为 `d.getFullYear()`（number），TS 的 `String.replace` 的
-  // `replaceValue` 形参只接受 string。此处改用 `String(...)`——JS 运行时本来
-  // 就会对 replaceValue 做 ToString 转换，二者结果逐字相同。
-  const year = String(d.getFullYear())
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hour = String(d.getHours()).padStart(2, '0')
-  const minute = String(d.getMinutes()).padStart(2, '0')
-  const second = String(d.getSeconds()).padStart(2, '0')
-
-  return pattern
-    .replace('YYYY', year)
-    .replace('MM', month)
-    .replace('DD', day)
-    .replace('HH', hour)
-    .replace('mm', minute)
-    .replace('ss', second)
-}
-
 // D-2（#74）：本地 locale 日期口径单源（以下三函数分别收敛
 // AnalysisSummary / useTasks+TaskProgress / platform formatTime 的旧本地实现，
 // 可见输出与收敛前逐字一致）。
@@ -113,138 +85,29 @@ export function formatDuration(seconds?: number | string | null): string {
   return `${value.toFixed(3)} s`
 }
 
-export function formatRelativeTime(date?: DateInput | null): string {
-  if (!date) return '-'
-
-  const now = new Date()
-  const target = new Date(date)
-  // #140：原为 `now - target`，TS 不允许 Date 参与算术运算。JS 运行时走
-  // ToPrimitive(hint number) → valueOf()，与 `getTime()` 逐字等价。
-  const diff = now.getTime() - target.getTime()
-
-  const seconds = Math.floor(diff / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-
-  if (seconds < 60) {
-    return '刚刚'
-  }
-  if (minutes < 60) {
-    return `${minutes}分钟前`
-  }
-  if (hours < 24) {
-    return `${hours}小时前`
-  }
-  if (days < 7) {
-    return `${days}天前`
-  }
-
-  return formatDate(date, 'YYYY-MM-DD')
+/**
+ * 预警 / 报告时间格式化：空值返回**空串**。
+ *
+ * 与 formatDateTime 的差异是刻意的——formatDateTime 对空值返回 '-'，
+ * 而预警列表与报告表格的单元格在无时间时需要留空。收敛前 useAlert.js、
+ * AlertList.vue、report.vue 各有一份逐字相同的本地实现，现统一到此处。
+ */
+export function formatTime(timeStr?: string | null): string {
+  if (!timeStr) return ''
+  return new Date(timeStr).toLocaleString()
 }
 
-export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
-}
-
-export function debounce<TArgs extends unknown[], TThis>(
-  fn: (this: TThis, ...args: TArgs) => void,
-  delay = 300
-): (this: TThis, ...args: TArgs) => void {
-  let timer: ReturnType<typeof setTimeout> | null = null
-
-  return function (this: TThis, ...args: TArgs) {
-    if (timer) {
-      clearTimeout(timer)
-    }
-    timer = setTimeout(() => {
-      fn.apply(this, args)
-    }, delay)
-  }
-}
-
-export function throttle<TArgs extends unknown[], TThis>(
-  fn: (this: TThis, ...args: TArgs) => void,
-  delay = 300
-): (this: TThis, ...args: TArgs) => void {
-  let lastTime = 0
-
-  return function (this: TThis, ...args: TArgs) {
-    const now = Date.now()
-    if (now - lastTime >= delay) {
-      fn.apply(this, args)
-      lastTime = now
-    }
-  }
-}
-
-export function copyToClipboard(text: string): Promise<void | boolean> {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    return navigator.clipboard.writeText(text)
-  }
-
-  const textarea = document.createElement('textarea')
-  textarea.value = text
-  textarea.style.position = 'fixed'
-  textarea.style.opacity = '0'
-  document.body.appendChild(textarea)
-  textarea.select()
-
-  try {
-    document.execCommand('copy')
-    return Promise.resolve(true)
-  } catch (error) {
-    return Promise.reject(error)
-  } finally {
-    document.body.removeChild(textarea)
-  }
-}
-
-export function generateId(): string {
-  return Date.now() + '-' + Math.random().toString(36).substr(2, 9)
-}
-
-export function deepClone<T>(obj: T): T {
-  if (obj === null || typeof obj !== 'object') {
-    return obj
-  }
-
-  if (obj instanceof Date) {
-    return new Date(obj.getTime()) as unknown as T
-  }
-
-  if (obj instanceof Array) {
-    return obj.map((item) => deepClone(item)) as unknown as T
-  }
-
-  if (obj instanceof Object) {
-    const clonedObj: Record<string, unknown> = {}
-    // #140：`obj as Record<string, unknown>` 是**编译期擦除**的断言，输出的
-    // JS 与迁移前逐字相同（仍是 `for (const key in obj)` 与 `obj[key]`）。
-    for (const key in obj as Record<string, unknown>) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        clonedObj[key] = deepClone((obj as Record<string, unknown>)[key])
-      }
-    }
-    return clonedObj as unknown as T
-  }
-
-  return obj
-}
-
-export function downloadFile(url: string, filename: string): void {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+/**
+ * 爬虫日志行级别分类：ERROR/CRITICAL → error，WARNING → warn，
+ * INFO → info，其余 → debug。
+ *
+ * 收敛前 useSpider.js、useTasks.js、TaskList.vue 各有一份逐字相同的实现。
+ */
+export function getLogLevel(line: string): string {
+  if (line.includes('ERROR') || line.includes('CRITICAL')) return 'log-error'
+  if (line.includes('WARNING')) return 'log-warn'
+  if (line.includes('INFO')) return 'log-info'
+  return 'log-debug'
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -272,11 +135,6 @@ export function isEmpty(value: unknown): boolean {
     return Object.keys(value).length === 0
   }
   return false
-}
-
-export function getEnumLabel(enumObj: Record<string, unknown>, value: unknown): string {
-  const found = Object.entries(enumObj).find(([, val]) => val === value)
-  return found ? found[0] : String(value)
 }
 
 export function downloadCsv(filename: string, headers: string[], rows: unknown[][]): void {

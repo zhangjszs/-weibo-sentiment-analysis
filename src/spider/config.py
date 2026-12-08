@@ -75,47 +75,6 @@ class RateLimitException(SpiderException):
         self.retry_after = retry_after
 
 
-class SpiderConfigException(SpiderException):
-    """爬虫配置异常"""
-    def __init__(self, message: str = "配置错误", details: dict = None):
-        super().__init__(
-            message=message,
-            error_code="CONFIG_ERROR",
-            details=details
-        )
-
-
-class ProxyException(SpiderException):
-    """代理异常"""
-    def __init__(self, message: str = "代理错误", proxy: str = None, details: dict = None):
-        super().__init__(
-            message=message,
-            error_code="PROXY_ERROR",
-            details={"proxy": proxy, **(details or {})}
-        )
-        self.proxy = proxy
-
-
-class NetworkException(SpiderException):
-    """网络连接异常"""
-    def __init__(self, message: str = "网络连接失败", details: dict = None):
-        super().__init__(
-            message=message,
-            error_code="NETWORK_ERROR",
-            details=details
-        )
-
-
-class ParseException(SpiderException):
-    """数据解析异常"""
-    def __init__(self, message: str = "数据解析失败", raw_data: str = None, details: dict = None):
-        super().__init__(
-            message=message,
-            error_code="PARSE_ERROR",
-            details={"raw_data": raw_data[:500] if raw_data else None, **(details or {})}
-        )
-
-
 # 配置日志记录器
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -650,11 +609,6 @@ def get_random_user_agent():
 def get_random_headers():
     """获取随机请求头（向后兼容）"""
     return get_config_manager().get_random_headers()
-
-
-def get_proxy():
-    """获取代理配置（向后兼容）"""
-    return get_config_manager().get_working_proxy()
 
 
 def get_working_proxy():

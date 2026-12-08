@@ -10,7 +10,7 @@ import re
 import tempfile
 import time
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, request, send_file
 
@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 report_bp = Blueprint("report", __name__, url_prefix=API_PREFIX + "/report")
 
-bp = report_bp  # 兼容旧引用：from views.api.report_api import bp
 
 _ALLOWED_REPORT_EXTENSIONS = {".pdf", ".pptx"}
 # 仅允许本系统生成的文件名前缀，防止指向任意系统文件
@@ -210,6 +209,33 @@ def _empty_report_data():
     }
 
 
+# 报告分析窗口：报告自带 trend（演示与真实数据都带），取其首尾日期作为
+# provenance 的 time_range；trend 缺失时回退到「近 7 日」——报告的情感分布
+# 与趋势图本身就是按近 7 日口径统计的。
+_REPORT_TREND_DAYS = 7
+
+
+def _report_time_range(report_data: dict) -> tuple[datetime, datetime]:
+    """报告覆盖的时间窗。
+
+    provenance 契约要求 data_count > 0 时必须给出 time_range；
+    报告统计的是已采集数据，其分析窗口由 report_data["trend"] 声明。
+    """
+    dates = sorted(
+        {
+            str(item.get("date"))[:10]
+            for item in (report_data.get("trend") or [])
+            if isinstance(item, dict) and item.get("date")
+        }
+    )
+    if dates:
+        start = datetime.fromisoformat(dates[0]).replace(tzinfo=UTC)
+        end = datetime.fromisoformat(dates[-1]).replace(tzinfo=UTC)
+        return (start, end)
+    now = datetime.now(UTC)
+    return (now - timedelta(days=_REPORT_TREND_DAYS), now)
+
+
 def _build_report_data(demo_mode: bool = False):
     """构建报告数据：默认真实数据，仅显式请求时返回演示数据。"""
     if demo_mode:
@@ -387,7 +413,12 @@ def generate_report():
                 summary = report_data.get("summary", {})
                 data_count = (summary.get("total_articles") or 0) + (summary.get("total_comments") or 0)
 
-            meta = demo_meta(topic=title, data_count=data_count) if request_demo_mode else real_meta(topic=title, data_count=data_count)
+            time_range = _report_time_range(report_data)
+            meta = (
+                demo_meta(topic=title, data_count=data_count, time_range=time_range)
+                if request_demo_mode
+                else real_meta(topic=title, data_count=data_count, time_range=time_range)
+            )
             return provenance_response(
                 {
                     "file_path": result_path,
@@ -445,7 +476,12 @@ def generate_all_reports():
                 summary = report_data.get("summary", {})
                 data_count = (summary.get("total_articles") or 0) + (summary.get("total_comments") or 0)
 
-            meta = demo_meta(topic=title, data_count=data_count) if request_demo_mode else real_meta(topic=title, data_count=data_count)
+            time_range = _report_time_range(report_data)
+            meta = (
+                demo_meta(topic=title, data_count=data_count, time_range=time_range)
+                if request_demo_mode
+                else real_meta(topic=title, data_count=data_count, time_range=time_range)
+            )
             return provenance_response(
                 {
                     "files": {

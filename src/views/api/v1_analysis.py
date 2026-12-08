@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 v1_analysis_bp = Blueprint("v1_analysis", __name__, url_prefix=API_PREFIX + "/v1")
 
-bp = v1_analysis_bp  # 兼容旧引用：from views.api.v1_analysis import bp
 
 
 def _parse_datetime(value: str | None) -> datetime | None:

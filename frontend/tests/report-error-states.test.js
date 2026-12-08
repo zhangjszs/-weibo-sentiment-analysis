@@ -18,7 +18,6 @@ vi.mock('@/api/report', () => ({
   generateAllReports: vi.fn(),
   getReportTemplates: vi.fn(),
   getReportData: vi.fn(),
-  getDemoData: vi.fn(),
   downloadReport: vi.fn(),
   previewReport: vi.fn(),
 }))

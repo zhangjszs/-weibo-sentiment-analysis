@@ -12,7 +12,7 @@ class TestDataApiDbErrorIsJson:
     def test_home_db_error_returns_json(self, authed_client, monkeypatch):
         from sqlalchemy.exc import SQLAlchemyError
 
-        import views.data.data_api as data_api
+        import views.api.data_api as data_api
 
         def _boom():
             raise SQLAlchemyError("db gone")
@@ -82,7 +82,7 @@ class TestApiInitLoudFailure:
         import pathlib
 
         src = pathlib.Path("src/views/api/__init__.py").read_text(encoding="utf-8")
-        block = src.split("from views.data.data_api import db as data_bp")[1].split(
+        block = src.split("from views.api.data_api import db as data_bp")[1].split(
             "blueprints = ["
         )[0]
         assert "except Exception" not in block, "数据蓝图导入失败禁止裸 except 静默跳过"

@@ -335,38 +335,3 @@ class CommentDeduplicator:
 # 全局去重器实例
 article_deduplicator = ArticleDeduplicator()
 comment_deduplicator = CommentDeduplicator()
-
-
-def check_duplicate_article(article_id: str, content: str = None) -> bool:
-    """便捷函数：检查文章是否重复"""
-    return article_deduplicator.is_duplicate(article_id, content)
-
-
-def add_article_to_filter(article_id: str, content: str = None) -> None:
-    """便捷函数：添加文章到去重集合"""
-    article_deduplicator.add(article_id, content)
-
-
-def check_duplicate_comment(comment_id: str, article_id: str) -> bool:
-    """便捷函数：检查评论是否重复"""
-    return comment_deduplicator.is_duplicate(comment_id, article_id)
-
-
-def add_comment_to_filter(comment_id: str, article_id: str) -> None:
-    """便捷函数：添加评论到去重集合"""
-    comment_deduplicator.add(comment_id, article_id)
-
-
-def save_deduplicators() -> None:
-    """保存所有去重器状态"""
-    article_deduplicator.save()
-    comment_deduplicator.save()
-    logger.info("去重器状态已保存")
-
-
-def get_deduplicator_stats() -> dict:
-    """获取所有去重器统计"""
-    return {
-        "articles": article_deduplicator.get_stats(),
-        "comments": comment_deduplicator.get_stats(),
-    }

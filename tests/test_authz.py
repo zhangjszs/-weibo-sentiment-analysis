@@ -63,7 +63,7 @@ def api_client_with_mock_user(monkeypatch):
     app = Flask(__name__)
     monkeypatch.setattr(Config, "ADMIN_USERS", {"admin"})
 
-    from views.api.api import bp as api_bp
+    from views.api._shared import bp as api_bp
 
     @app.before_request
     def _inject_user():
@@ -162,7 +162,7 @@ def alert_client_with_mock_user(monkeypatch, alert_db):
     app = Flask(__name__)
     monkeypatch.setattr(Config, "ADMIN_USERS", {"admin"})
 
-    from views.api.alert_api import bp as alert_bp
+    from views.api.alert_api import alert_bp
 
     @app.before_request
     def _inject_user():

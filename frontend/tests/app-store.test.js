@@ -27,12 +27,11 @@ afterEach(() => {
 })
 
 describe('初始化 (#130)', () => {
-  it('无存储时默认 light/展开/desktop，且不添加 dark class', () => {
+  it('无存储时默认 light/展开，且不添加 dark class', () => {
     const store = useAppStore()
 
     expect(store.theme).toBe('light')
     expect(store.sidebarCollapsed).toBe(false)
-    expect(store.device).toBe('desktop')
     expect(root().classList.contains('dark')).toBe(false)
     // 初始化本身不写存储，持久化只发生在显式切换时
     expect(localStorage.getItem(THEME_KEY)).toBeNull()
