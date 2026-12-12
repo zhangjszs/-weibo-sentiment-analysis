@@ -12,8 +12,6 @@ from datetime import datetime
 from pathlib import Path
 
 import joblib
-import pandas as pd
-from sklearn.metrics import f1_score
 
 logger = logging.getLogger(__name__)
 
@@ -182,40 +180,6 @@ class ModelVersionManager:
 
         return best_version
 
-    def check_model_performance(self, test_data: pd.DataFrame) -> dict[str, float]:
-        """检查当前模型性能
-
-        Args:
-            test_data: 测试数据，包含text和label列
-
-        Returns:
-            dict: 性能指标
-        """
-        model_path = self.model_dir / "best_sentiment_model.pkl"
-        if not model_path.exists():
-            logger.error("模型文件不存在")
-            return {}
-
-        try:
-            model = joblib.load(model_path)
-            X_test = test_data["text"]
-            y_test = test_data["label"]
-
-            y_pred = model.predict(X_test)
-
-            performance = {
-                "accuracy": (y_pred == y_test).mean(),
-                "f1_macro": f1_score(y_test, y_pred, average="macro"),
-                "f1_positive": f1_score(y_test, y_pred, average="binary", pos_label="positive"),
-                "f1_negative": f1_score(y_test, y_pred, average="binary", pos_label="negative"),
-                "sample_count": len(test_data),
-            }
-
-            return performance
-        except Exception as e:
-            logger.error(f"检查模型性能失败: {e}")
-            return {}
-
     def should_update_model(self, current_performance: dict[str, float], threshold: float = 0.1) -> bool:
         """判断是否需要更新模型
 
@@ -247,23 +211,6 @@ class ModelVersionManager:
                     return True
 
         return False
-
-    def cleanup_old_versions(self, keep: int = 5):
-        """清理旧版本模型
-
-        Args:
-            keep: 保留的版本数量
-        """
-        versions = sorted(self.versions_dir.iterdir(), reverse=True)
-        versions_to_delete = versions[keep:]
-
-        for version_dir in versions_to_delete:
-            if version_dir.is_dir():
-                try:
-                    shutil.rmtree(version_dir)
-                    logger.info(f"已删除旧版本: {version_dir.name}")
-                except Exception as e:
-                    logger.error(f"删除旧版本 {version_dir.name} 失败: {e}")
 
 
 def load_model_with_versioning(model_dir: str = None) -> tuple[any | None, dict]:

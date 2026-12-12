@@ -7,12 +7,8 @@ from __future__ import annotations
 
 import json
 import logging
-import time
 from datetime import datetime
 from pathlib import Path
-
-import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
 logger = logging.getLogger(__name__)
 
@@ -66,46 +62,6 @@ class ModelMonitor:
                 json.dump(logs, f, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.error(f"记录预测请求失败: {e}")
-
-    def evaluate_model(self, test_data: pd.DataFrame, model) -> dict[str, float]:
-        """评估模型性能
-
-        Args:
-            test_data: 测试数据，包含text和label列
-            model: 要评估的模型
-
-        Returns:
-            dict: 性能指标
-        """
-        try:
-            X_test = test_data["text"]
-            y_test = test_data["label"]
-
-            # 记录评估开始时间
-            start_time = time.time()
-            y_pred = model.predict(X_test)
-            evaluation_time = time.time() - start_time
-
-            # 计算评估指标
-            metrics = {
-                "accuracy": accuracy_score(y_test, y_pred),
-                "f1_macro": f1_score(y_test, y_pred, average="macro"),
-                "f1_positive": f1_score(y_test, y_pred, average="binary", pos_label="positive"),
-                "f1_negative": f1_score(y_test, y_pred, average="binary", pos_label="negative"),
-                "precision": precision_score(y_test, y_pred, average="macro"),
-                "recall": recall_score(y_test, y_pred, average="macro"),
-                "evaluation_time": evaluation_time,
-                "sample_count": len(test_data),
-                "timestamp": datetime.now().isoformat(),
-            }
-
-            # 保存评估结果
-            self._save_metrics(metrics)
-
-            return metrics
-        except Exception as e:
-            logger.error(f"评估模型失败: {e}")
-            return {}
 
     def _save_metrics(self, metrics: dict[str, float]):
         """保存评估指标"""
@@ -218,30 +174,3 @@ class ModelMonitor:
                 health_status["status"] = "degraded"
 
         return health_status
-
-    def get_performance_trend(self, metric: str = "f1_macro", days: int = 7) -> list[dict]:
-        """获取性能趋势
-
-        Args:
-            metric: 要查看的指标
-            days: 查看的天数
-
-        Returns:
-            list: 性能趋势数据
-        """
-        metrics_history = self.get_metrics_history()
-        trend_data = []
-
-        cutoff_time = datetime.now().timestamp() - (days * 24 * 3600)
-
-        for metrics in metrics_history:
-            timestamp = metrics.get("timestamp")
-            if timestamp:
-                metric_time = datetime.fromisoformat(timestamp).timestamp()
-                if metric_time >= cutoff_time:
-                    trend_data.append({
-                        "timestamp": timestamp,
-                        "value": metrics.get(metric, 0)
-                    })
-
-        return trend_data

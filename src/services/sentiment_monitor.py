@@ -496,11 +496,6 @@ class SentimentMonitor:
                 "window_stats": self.sliding_window.get_window_stats(),
             }
 
-    def get_recent_change_points(self, limit: int = 20) -> list[dict]:
-        """获取最近的变点"""
-        with self._lock:
-            return [cp.to_dict() for cp in self.change_points[-limit:]]
-
     def reset(self):
         """重置监控器"""
         with self._lock:

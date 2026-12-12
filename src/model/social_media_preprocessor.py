@@ -103,18 +103,3 @@ class SocialMediaPreprocessor(BaseEstimator, TransformerMixin):
         }
 
         return features
-
-
-def preprocess_social_media_text(text: str) -> tuple[str, dict[str, any]]:
-    """预处理社交媒体文本
-
-    Args:
-        text: 原始文本
-
-    Returns:
-        预处理后的文本和特征字典
-    """
-    preprocessor = SocialMediaPreprocessor()
-    cleaned_text = preprocessor.transform([text])[0]
-    features = preprocessor.get_social_features(text)
-    return cleaned_text, features

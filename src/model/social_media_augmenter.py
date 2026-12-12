@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import random
-import re
 
 import jieba
 
@@ -135,57 +134,6 @@ class SocialMediaAugmenter:
             augmentations.append(augmented)
 
         return augmentations
-
-    def process_social_media_text(self, text: str) -> str:
-        """处理社交媒体文本
-
-        Args:
-            text: 原始文本
-
-        Returns:
-            str: 处理后的文本
-        """
-        # 处理话题标签
-        text = re.sub(r'#([^#\s]+)#', r'\1', text)
-
-        # 处理用户提及
-        text = re.sub(r'@([^@\s]+)', '', text)
-
-        # 处理URL
-        text = re.sub(r'http\S+|www\S+|https\S+', '', text, flags=re.MULTILINE)
-
-        # 处理重复字符（如"好好好" -> "好"）
-        text = re.sub(r'(.)\1{2,}', r'\1', text)
-
-        # 处理表情符号
-        text = self.emoji_variation(text)
-
-        return text.strip()
-
-    def extract_social_features(self, text: str) -> dict[str, any]:
-        """提取社交媒体特征
-
-        Args:
-            text: 原始文本
-
-        Returns:
-            dict: 特征字典
-        """
-        features = {
-            'hashtag_count': len(re.findall(r'#([^#\s]+)#', text)),
-            'mention_count': len(re.findall(r'@([^@\s]+)', text)),
-            'url_count': len(re.findall(r'http\S+|www\S+|https\S+', text)),
-            'emoji_count': len([c for c in text if c in '😊😂❤️👍😢😡🤣😆😅💓💕💖💗👌✅✔️😭😿😥😠🤬💢']),
-            'text_length': len(text),
-            'word_count': len(jieba.lcut(text)),
-        }
-
-        # 检查是否包含特定社交媒体词汇
-        social_terms = ['转发', '评论', '点赞', '关注', '热门', '热搜']
-        for term in social_terms:
-            features[f'has_{term}'] = term in text
-
-        return features
 
 
 def augment_data(texts: list[str], labels: list[str], num_augmentations: int = 2) -> tuple[list[str], list[str]]:

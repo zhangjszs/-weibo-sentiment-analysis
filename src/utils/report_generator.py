@@ -61,12 +61,6 @@ def _chart_to_image_stream(chart_bytes: bytes):
     return Image(buf, width=14 * cm, height=9 * cm)
 
 
-def _chart_to_pptx_stream(chart_bytes: bytes):
-    import io
-
-    return io.BytesIO(chart_bytes)
-
-
 TEMPLATE_SECTIONS = {
     "brief": ["summary", "sentiment"],
     "standard": ["summary", "sentiment", "topics", "alerts"],

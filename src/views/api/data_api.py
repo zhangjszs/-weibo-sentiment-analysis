@@ -162,17 +162,6 @@ def _get_hot_comments(limit=5):
     return _comment_repo().get_hot_comments(limit=limit)
 
 
-def _get_with_cache(cache_key_prefix, timeout_key, fetch_fn, *args, **kwargs):
-    """通用缓存包装：命中缓存直接返回，否则调用 fetch_fn 并缓存结果。"""
-    cache_key = get_cache_key(cache_key_prefix, *args, **kwargs)
-    cached = get_cached_data(cache_key, CACHE_TIMEOUT[timeout_key])
-    if cached:
-        return cached
-    data = fetch_fn(*args, **kwargs)
-    set_cached_data(cache_key, data, CACHE_TIMEOUT[timeout_key])
-    return data
-
-
 def _build_table_search_result(hot_word):
     """构建表格搜索结果（数据 + 图表 + 情感）。"""
     table_data = getTableData.getTableData(hot_word)

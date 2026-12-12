@@ -303,26 +303,6 @@ class SpiderConfigManager:
             logger.debug(f"代理测试异常: {proxy_ip} ({e})")
             return False
 
-    def add_proxy(self, proxy_ip):
-        """
-        添加新代理到可用列表
-        自动测试可用性
-
-        Args:
-            proxy_ip: 代理地址
-        """
-        if proxy_ip not in self.working_proxies:
-            if self.test_proxy(proxy_ip):
-                with self.proxy_lock:
-                    self.working_proxies.append(proxy_ip)
-                    self._save_working_proxies()
-                logger.info(f"添加可用代理: {proxy_ip}")
-                return True
-            else:
-                logger.warning(f"代理不可用: {proxy_ip}")
-                return False
-        return True
-
     def get_working_proxy(self, verify: bool = False):
         """
         获取一个可用的代理配置
@@ -566,21 +546,6 @@ class SpiderConfigManager:
             "delay_range": self.DEFAULT_DELAY,
             "max_retries": self.MAX_RETRIES,
         }
-
-    def update_headers(self, new_headers):
-        """
-        更新基础请求头
-
-        Args:
-            new_headers: 新的请求头字典
-        """
-        self.BASE_HEADERS.update(new_headers)
-        logger.info("请求头已更新")
-
-    def reload_proxies(self):
-        """重新加载代理列表"""
-        self._load_working_proxies()
-        logger.info(f"重新加载代理完成，当前可用: {len(self.working_proxies)} 个")
 
 
 # ===== 全局配置实例 =====
