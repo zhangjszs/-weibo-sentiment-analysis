@@ -26,6 +26,12 @@ logger = logging.getLogger(__name__)
 # 仍比旧全量重写快 ~150x）。
 _LOG_LOCK = threading.Lock()
 
+# 行数计数摊薄：文件大小长期高于阈值时逐条数行曾烧掉 ~0.75ms/条
+# （2026-12-12 冷批剖析）。每进程每路径每 32 次追加才精确数一次，
+# 压缩触发延迟 ≤32 行，保留上限语义不变。
+_LOG_COUNTDOWN: dict[str, int] = {}
+_LOG_COUNT_EVERY = 32
+
 
 class ModelMonitor:
     """模型监控器"""
@@ -138,15 +144,15 @@ class ModelMonitor:
 
                 # 惰性压缩：行数超过保留上限的 1.5 倍时一次性截断到上限，
                 # 把重写成本摊薄到每 ~500 条记录一次（平均 <1% 开销）。
-                # 先用文件大小粗筛（每条至少 ~110B），小于阈值必然未超限，
-                # 省去每次全量数行。
-                try:
-                    size = self.request_logs_file.stat().st_size
-                except OSError:
-                    size = 0
-                if size > self.REQUEST_LOG_KEEP * 1.5 * 110:
+                # 行数统计摊薄为每 _LOG_COUNT_EVERY 次追加一次（见模块说明）。
+                key = str(self.request_logs_file)
+                left = _LOG_COUNTDOWN.get(key, 0) - 1
+                if left <= 0:
                     if self._count_request_log_lines() > self.REQUEST_LOG_KEEP * 1.5:
                         self._compact_request_logs_locked()
+                    _LOG_COUNTDOWN[key] = _LOG_COUNT_EVERY
+                else:
+                    _LOG_COUNTDOWN[key] = left
         except Exception as e:
             logger.error(f"记录预测请求失败: {e}")
 
