@@ -208,10 +208,15 @@ class MemoryDuplicateFilter(DuplicateFilter):
         return {"type": "memory", "size": len(self.seen), "name": self.name}
 
 
-class ArticleDeduplicator:
-    """文章去重器 - 专门用于微博文章去重"""
+class _SingletonDeduplicator:
+    """Article/Comment 去重器共享基类：单例 + 过滤器选择 + 键集合代理。
+
+    子类只需声明 ``FILTER_NAME``/``FILTER_CAPACITY`` 并实现 ``generate_key``。
+    """
 
     _instance = None
+    FILTER_NAME = "base"
+    FILTER_CAPACITY = 1_000_000
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -226,13 +231,38 @@ class ArticleDeduplicator:
         # 使用布隆过滤器（大规模）或内存Set（小规模）
         if BLOOM_AVAILABLE:
             self.filter = BloomFilter(
-                name="articles", capacity=1000000, error_rate=0.0001
+                name=self.FILTER_NAME,
+                capacity=self.FILTER_CAPACITY,
+                error_rate=0.0001,
             )
         else:
-            self.filter = MemoryDuplicateFilter(name="articles")
+            self.filter = MemoryDuplicateFilter(name=self.FILTER_NAME)
 
         self._initialized = True
-        logger.info("文章去重器初始化完成")
+        logger.info(f"{self.FILTER_NAME} 去重器初始化完成")
+
+    def is_duplicate(self, *args) -> bool:
+        """检查是否重复（键由子类 generate_key 生成）"""
+        return self.filter.is_duplicate(self.generate_key(*args))
+
+    def add(self, *args) -> None:
+        """添加到去重集合"""
+        self.filter.add(self.generate_key(*args))
+
+    def save(self) -> None:
+        """保存去重状态"""
+        self.filter.save()
+
+    def get_stats(self) -> dict:
+        """获取统计信息"""
+        return self.filter.get_stats()
+
+
+class ArticleDeduplicator(_SingletonDeduplicator):
+    """文章去重器 - 专门用于微博文章去重"""
+
+    FILTER_NAME = "articles"
+    FILTER_CAPACITY = 1_000_000
 
     def generate_key(self, article_id: str, content_hash: str = None) -> str:
         """生成去重键
@@ -274,62 +304,16 @@ class ArticleDeduplicator:
 
         self.filter.add(key)
 
-    def save(self) -> None:
-        """保存去重状态"""
-        self.filter.save()
 
-    def get_stats(self) -> dict:
-        """获取统计信息"""
-        return self.filter.get_stats()
-
-
-class CommentDeduplicator:
+class CommentDeduplicator(_SingletonDeduplicator):
     """评论去重器 - 专门用于微博评论去重"""
 
-    _instance = None
-
-    def __new__(cls, *args, **kwargs):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
-
-    def __init__(self):
-        if self._initialized:
-            return
-
-        # 评论数量通常比文章多，使用布隆过滤器
-        if BLOOM_AVAILABLE:
-            self.filter = BloomFilter(
-                name="comments", capacity=5000000, error_rate=0.0001
-            )
-        else:
-            self.filter = MemoryDuplicateFilter(name="comments")
-
-        self._initialized = True
-        logger.info("评论去重器初始化完成")
+    FILTER_NAME = "comments"
+    FILTER_CAPACITY = 5_000_000
 
     def generate_key(self, comment_id: str, article_id: str) -> str:
         """生成去重键"""
         return f"{article_id}:{comment_id}"
-
-    def is_duplicate(self, comment_id: str, article_id: str) -> bool:
-        """检查评论是否重复"""
-        key = self.generate_key(comment_id, article_id)
-        return self.filter.is_duplicate(key)
-
-    def add(self, comment_id: str, article_id: str) -> None:
-        """添加评论到去重集合"""
-        key = self.generate_key(comment_id, article_id)
-        self.filter.add(key)
-
-    def save(self) -> None:
-        """保存去重状态"""
-        self.filter.save()
-
-    def get_stats(self) -> dict:
-        """获取统计信息"""
-        return self.filter.get_stats()
 
 
 # 全局去重器实例
