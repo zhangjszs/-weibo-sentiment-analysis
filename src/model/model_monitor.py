@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +17,42 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
 logger = logging.getLogger(__name__)
+
+# Prediction logs are a ring of the last 1000 entries. Rewriting that JSON on
+# every call is O(n) disk I/O on the sentiment hot path, so the ring lives in
+# memory and the file is flushed in batches. ``get_request_stats`` flushes
+# first, so a reader of the API still sees every entry recorded in-process.
+_LOG_LOCK = threading.Lock()
+_LOGS: dict[str, deque] = {}
+_LOG_DIRTY: dict[str, int] = {}
+_LOG_FLUSH_EVERY = 32
+
+
+def _logs_for(path: Path) -> deque:
+    """Return the in-memory ring for ``path``. Caller holds ``_LOG_LOCK``."""
+    key = str(path)
+    cached = _LOGS.get(key)
+    if cached is not None:
+        return cached
+    rows: list = []
+    if path.exists():
+        try:
+            with open(path, encoding="utf-8") as handle:
+                loaded = json.load(handle)
+            if isinstance(loaded, list):
+                rows = loaded[-1000:]
+        except (OSError, json.JSONDecodeError, TypeError):
+            rows = []
+    buf: deque = deque(rows, maxlen=1000)
+    _LOGS[key] = buf
+    _LOG_DIRTY[key] = 0
+    return buf
+
+
+def _flush_logs(path: Path, rows: deque) -> None:
+    path.parent.mkdir(exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(list(rows), handle, ensure_ascii=False, indent=2)
 
 
 class ModelMonitor:
@@ -55,15 +93,15 @@ class ModelMonitor:
         }
 
         try:
-            with open(self.request_logs_file, encoding='utf-8') as f:
-                logs = json.load(f)
-
-            logs.append(log_entry)
-            # 只保留最近1000条记录
-            logs = logs[-1000:]
-
-            with open(self.request_logs_file, 'w', encoding='utf-8') as f:
-                json.dump(logs, f, ensure_ascii=False, indent=2)
+            with _LOG_LOCK:
+                logs = _logs_for(self.request_logs_file)
+                logs.append(log_entry)
+                key = str(self.request_logs_file)
+                dirty = _LOG_DIRTY.get(key, 0) + 1
+                if dirty >= _LOG_FLUSH_EVERY:
+                    _flush_logs(self.request_logs_file, logs)
+                    dirty = 0
+                _LOG_DIRTY[key] = dirty
         except Exception as e:
             logger.error(f"记录预测请求失败: {e}")
 
@@ -143,8 +181,13 @@ class ModelMonitor:
             dict: 请求统计信息
         """
         try:
-            with open(self.request_logs_file, encoding='utf-8') as f:
-                logs = json.load(f)
+            with _LOG_LOCK:
+                logs = _logs_for(self.request_logs_file)
+                key = str(self.request_logs_file)
+                if _LOG_DIRTY.get(key, 0):
+                    _flush_logs(self.request_logs_file, logs)
+                    _LOG_DIRTY[key] = 0
+                logs = list(logs)
 
             if not logs:
                 return {

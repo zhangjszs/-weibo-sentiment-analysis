@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "weibo_core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "criterion",
  "pyo3",

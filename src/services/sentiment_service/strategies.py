@@ -19,6 +19,7 @@ from snownlp import SnowNLP
 from config.settings import Config
 
 from ..sentiment_dictionaries import sentiment_dict
+from ..snownlp_accel import ensure_fast_seg
 from .cache import get_from_cache, save_to_cache
 from .models import SentimentResult, SentimentSchema
 
@@ -190,6 +191,7 @@ class SnowNLPStrategy(SentimentStrategy):
         if not text:
             return SentimentResult(0.5, "neutral", source="snownlp")
 
+        ensure_fast_seg()
         s, score, sn_score, dict_score, pos, neg, neg_cnt, sarcastic, degree = self._compute_scores(text)
         emotion = self._get_emotion(text, pos, neg, score)
         label = self._determine_label(score, text, neg_cnt, emotion)
@@ -508,6 +510,7 @@ class CustomModelStrategy(SentimentStrategy):
     @staticmethod
     def _extract_model_keywords(text: str) -> list:
         try:
+            ensure_fast_seg()
             s = SnowNLP(text)
             base = s.keywords(10)
             pos_set = {'好', '优秀', '棒', '赞', '满意', '喜欢', '高兴', '开心', '快乐', '幸福',

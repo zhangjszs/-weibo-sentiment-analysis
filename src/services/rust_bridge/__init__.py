@@ -186,6 +186,16 @@ def normalize_posts(texts: Iterable[str]) -> list[str]:
     return normalize_posts_py(items)
 
 
+def rust_entrypoint(name: str):
+    """Return a compiled ``weibo_core`` function, or None if it is unavailable.
+
+    Callers that need SnowNLP-compatible fallback should keep that fallback
+    next to the canonical Python implementation. This helper does not invoke
+    the function and does not swallow errors.
+    """
+    return _rust_fn(name)
+
+
 def version() -> str | None:
     """Compiled extension version, or None when unavailable."""
     if _rust is not None:

@@ -231,6 +231,9 @@ def getYuQingCharDataOne():
     hotWordList = getAllCiPingTotal()
     xData = ["正面", "中性", "负面"]
     yData = [0, 0, 0]
+    from services.snownlp_accel import ensure_fast_seg
+
+    ensure_fast_seg()
     for hotWord in hotWordList:
         emotionValue = SnowNLP(hotWord[0]).sentiments
         if emotionValue > 0.5:

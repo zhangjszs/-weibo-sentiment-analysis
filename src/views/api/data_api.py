@@ -189,6 +189,9 @@ def _classify_sentiment_from_table(table_data):
     try:
         from snownlp import SnowNLP
 
+        from services.snownlp_accel import ensure_fast_seg
+
+        ensure_fast_seg()
         content = table_data[0][4] if len(table_data[0]) > 4 else ""
         sentiment = SnowNLP(content).sentiments
         if sentiment > 0.6:

@@ -11,6 +11,7 @@ use pyo3::prelude::*;
 // whose copy silently kept the pre-#104 whitespace bug). Exposing the module
 // on the rlib surface keeps the benchmark honest; the Python-visible module
 // surface is still exactly the `#[pymodule]` list below.
+pub mod seg;
 pub mod text;
 
 /// Lower-case normalization of a Unicode string.
@@ -85,6 +86,62 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Install the SnowNLP segmentation model from the columnar blob built in Python.
+#[pyfunction]
+fn load_seg_model(py: Python<'_>, blob: &[u8]) -> PyResult<()> {
+    let owned = blob.to_vec();
+    let parsed = py.detach(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            seg::SegModel::parse(&owned)
+        }))
+    });
+    match parsed {
+        Ok(Ok(model)) => {
+            seg::install(model);
+            Ok(())
+        }
+        Ok(Err(err)) => Err(PyRuntimeError::new_err(err)),
+        Err(_) => Err(PyRuntimeError::new_err(
+            "weibo_core.load_seg_model panicked",
+        )),
+    }
+}
+
+fn with_seg_model<T: Send>(
+    py: Python<'_>,
+    body: impl FnOnce(&seg::SegModel) -> Result<T, String> + Send,
+) -> PyResult<T> {
+    let model = seg::current().ok_or_else(|| PyRuntimeError::new_err("seg model is not loaded"))?;
+    let ran = py.detach(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&model))));
+    match ran {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(err)) => Err(PyRuntimeError::new_err(err)),
+        Err(_) => Err(PyRuntimeError::new_err("weibo_core segmenter panicked")),
+    }
+}
+
+/// Segment each already-isolated Han span. One FFI call for the whole batch.
+#[pyfunction]
+fn segment_han(py: Python<'_>, spans: Vec<String>) -> PyResult<Vec<Vec<String>>> {
+    with_seg_model(py, |model| {
+        spans
+            .iter()
+            .map(|span| seg::segment_span(model, span))
+            .collect()
+    })
+}
+
+/// BMES tag string for each Han span. Same length as the span, for parity tests.
+#[pyfunction]
+fn segment_han_tags(py: Python<'_>, spans: Vec<String>) -> PyResult<Vec<String>> {
+    with_seg_model(py, |model| {
+        spans
+            .iter()
+            .map(|span| seg::tag_span(model, span))
+            .collect()
+    })
+}
+
 #[pymodule]
 fn weibo_core(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(normalize_lower, m)?)?;
@@ -93,6 +150,9 @@ fn weibo_core(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(generate_comment_key, m)?)?;
     m.add_function(wrap_pyfunction!(dedup_keys, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_posts, m)?)?;
+    m.add_function(wrap_pyfunction!(load_seg_model, m)?)?;
+    m.add_function(wrap_pyfunction!(segment_han, m)?)?;
+    m.add_function(wrap_pyfunction!(segment_han_tags, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     Ok(())
 }
