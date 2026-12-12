@@ -37,7 +37,7 @@ class TestSegCache:
         seg_cache.seg_cache_enable()
         import snownlp.seg
 
-        assert snownlp.seg.seg is seg_cache._cached_seg
+        assert snownlp.seg.seg is seg_cache._installed_seg
 
     def test_cached_seg_matches_original_output(self):
         import snownlp.seg

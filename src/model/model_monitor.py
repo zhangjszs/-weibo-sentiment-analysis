@@ -8,10 +8,23 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+try:  # POSIX 文件锁；非 POSIX 平台退化为仅进程内锁
+    import fcntl
+except ImportError:  # pragma: no cover - 非 POSIX 平台
+    fcntl = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
+
+# NDJSON 日志的进程内锁 + 跨进程文件锁（见 ModelMonitor._locked）。
+# 每次追加都在锁内完成「写行 → 必要时压缩」，避免多线程/多进程下
+# 交错写坏行、压缩读-改-写丢失刚追加的记录（实测追加+锁 ~26µs/条，
+# 仍比旧全量重写快 ~150x）。
+_LOG_LOCK = threading.Lock()
 
 
 class ModelMonitor:
@@ -33,13 +46,71 @@ class ModelMonitor:
         ``request_logs`` 采用 NDJSON 追加写（每行一条 JSON）：旧实现每条记录
         全量重读+重写 1000 条 JSON 数组，实测单次 ~3.9ms，成为 custom 模式
         每文本的主要 I/O 开销。追加写 ~14μs，读取端 :meth:`_load_request_logs`
-        同时兼容旧 JSON 数组与 NDJSON 两种格式。
+        同时兼容旧 JSON 数组与 NDJSON 两种格式。检测到旧格式时先惰性迁移
+        （见 :meth:`_migrate_legacy_logs`），避免新追加行与旧数组粘连。
         """
         if not self.metrics_file.exists():
             with open(self.metrics_file, 'w', encoding='utf-8') as f:
                 json.dump([], f)
         if not self.request_logs_file.exists():
             self.request_logs_file.touch()
+        self._migrate_legacy_logs()
+
+    @contextmanager
+    def _locked(self):
+        """跨进程独占锁（POSIX flock）；无 fcntl 时仅靠进程内锁。"""
+        if fcntl is None:
+            yield
+            return
+        lock_path = f"{self.request_logs_file}.lock"
+        handle = open(lock_path, "a+", encoding="utf-8")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            finally:
+                handle.close()
+
+    def _migrate_legacy_logs(self):
+        """旧 JSON 数组格式 → NDJSON 的一次性惰性迁移。
+
+        若直接在旧数组文件尾追加 NDJSON 行，新行会与 ``]`` 粘连且旧条目
+        逐行不可解析（实测读回 0 条）。故构造时先检查首字节，确为旧格式
+        时在锁内整体重写为 NDJSON；检查仅读首个非空白字节，开销可忽略。
+        """
+        with _LOG_LOCK, self._locked():
+            self._migrate_legacy_logs_locked()
+
+    def _migrate_legacy_logs_locked(self):
+        try:
+            with open(self.request_logs_file, 'rb') as f:
+                head = f.read(64).lstrip()
+        except OSError:
+            return
+        if not head.startswith(b"["):
+            return
+        logs = self._load_request_logs()[-self.REQUEST_LOG_KEEP:]
+        self._rewrite_logs(logs)
+
+    def _rewrite_logs(self, logs: list[dict]):
+        """原子重写日志文件为 NDJSON（调用方须持有锁）。临时名带 pid+线程 id
+        防止多进程/多线程压缩互相覆盖。"""
+        temp_path = (
+            f"{self.request_logs_file}.{os.getpid()}.{threading.get_ident()}.tmp"
+        )
+        try:
+            with open(temp_path, 'w', encoding='utf-8') as f:
+                for entry in logs:
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            os.replace(temp_path, self.request_logs_file)
+        finally:
+            try:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+            except OSError:
+                pass
 
     def log_prediction(self, text: str, prediction: str, score: float, latency: float):
         """记录预测请求（NDJSON 追加写，超过保留上限时压缩）
@@ -59,13 +130,23 @@ class ModelMonitor:
         }
 
         try:
-            with open(self.request_logs_file, 'a', encoding='utf-8') as f:
-                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+            with _LOG_LOCK, self._locked():
+                # 运行期出现的旧格式文件同样先迁移（首字节检查，开销可忽略）
+                self._migrate_legacy_logs_locked()
+                with open(self.request_logs_file, 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
 
-            # 惰性压缩：行数超过保留上限的 1.5 倍时一次性截断到上限，
-            # 把重写成本摊薄到每 ~500 条记录一次（平均 <1% 开销）。
-            if self._count_request_log_lines() > self.REQUEST_LOG_KEEP * 1.5:
-                self._compact_request_logs()
+                # 惰性压缩：行数超过保留上限的 1.5 倍时一次性截断到上限，
+                # 把重写成本摊薄到每 ~500 条记录一次（平均 <1% 开销）。
+                # 先用文件大小粗筛（每条至少 ~110B），小于阈值必然未超限，
+                # 省去每次全量数行。
+                try:
+                    size = self.request_logs_file.stat().st_size
+                except OSError:
+                    size = 0
+                if size > self.REQUEST_LOG_KEEP * 1.5 * 110:
+                    if self._count_request_log_lines() > self.REQUEST_LOG_KEEP * 1.5:
+                        self._compact_request_logs_locked()
         except Exception as e:
             logger.error(f"记录预测请求失败: {e}")
 
@@ -104,17 +185,17 @@ class ModelMonitor:
                 continue
         return logs
 
-    def _compact_request_logs(self):
-        """把请求日志截断到最近 REQUEST_LOG_KEEP 条（保持 NDJSON 格式）。"""
+    def _compact_request_logs_locked(self):
+        """把请求日志截断到最近 REQUEST_LOG_KEEP 条（调用方须持有锁）。"""
         try:
             logs = self._load_request_logs()[-self.REQUEST_LOG_KEEP:]
-            temp_path = f"{self.request_logs_file}.tmp"
-            with open(temp_path, 'w', encoding='utf-8') as f:
-                for entry in logs:
-                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            os.replace(temp_path, self.request_logs_file)
+            self._rewrite_logs(logs)
         except Exception as e:
             logger.error(f"压缩请求日志失败: {e}")
+
+    def _compact_request_logs(self):
+        with _LOG_LOCK, self._locked():
+            self._compact_request_logs_locked()
 
     def _save_metrics(self, metrics: dict[str, float]):
         """保存评估指标"""

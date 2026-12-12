@@ -176,17 +176,25 @@ class SnowNLPStrategy(SentimentStrategy):
 
     _KEYWORDS_CACHE_MAX = 50000
 
+    @classmethod
+    def clear_keywords_cache(cls) -> None:
+        """清空关键词记忆化缓存（词典/模型热更新或测试隔离时调用）。"""
+        cls._keywords_cache.clear()
+
     def _extract_keywords(self, s, pos_words, neg_words, emotion, text) -> list:
-        # 关键词只依赖文本本身（TextRank 确定性输出），按文本记忆化：
-        # warm 路径 TextRank solve 占 analyze 的 86%，缓存后 simple 模式
-        # 批量 ~44x（基准见 scripts/bench_sentiment_hotpath.py）。
-        cached = self._keywords_cache.get(text)
+        # TextRank 对同一文本确定性；pos/neg/emotion 均为文本的确定性派生，
+        # 正常 analyze 流程中键等价于纯文本键。把派生量纳入键可保证任何
+        # 直接调用（传入不同派生值）也不会串话。warm 路径 TextRank solve
+        # 占 analyze 的 86%，缓存后 simple 模式批量 ~44x。
+        # 返回副本：调用方修改 SentimentResult.keywords 不得污染缓存。
+        key = (text, tuple(pos_words), tuple(neg_words), emotion)
+        cached = self._keywords_cache.get(key)
         if cached is not None:
-            return cached
+            return list(cached)
         result = self._compute_keywords(s, pos_words, neg_words, emotion, text)
         if len(self._keywords_cache) < self._KEYWORDS_CACHE_MAX:
-            self._keywords_cache[text] = result
-        return result
+            self._keywords_cache[key] = result
+        return list(result)
 
     def _compute_keywords(self, s, pos_words, neg_words, emotion, text) -> list:
         base = s.keywords(10)
