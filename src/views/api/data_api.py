@@ -13,8 +13,6 @@ from urllib.parse import unquote
 
 from flask import Blueprint, request
 
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from utils import getEchartsData, getHomeData, getTableData
 from utils.api_response import error, ok
 from utils.authz import is_admin_user
@@ -134,12 +132,9 @@ def _normalize_region_name(name, province_map):
     return name
 
 
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
 
 
 def _get_comment_hour_distribution():

@@ -13,6 +13,8 @@ import logging
 
 from flask import Blueprint, request
 
+from repositories.article_repository import ArticleRepository
+from repositories.comment_repository import CommentRepository
 from repositories.user_repository import UserRepository
 from services.article_service import ArticleService
 from services.auth_service import AuthService
@@ -29,6 +31,16 @@ article_service = ArticleService()
 auth_service = AuthService()
 comment_service = CommentService()
 user_repo = UserRepository()
+
+
+def article_repo() -> ArticleRepository:
+    """每请求新建仓库实例（各路由模块以 ``_article_repo`` 别名导入，
+    保持 ``monkeypatch.setattr(module, "_article_repo", ...)`` 补丁点不变。）"""
+    return ArticleRepository()
+
+
+def comment_repo() -> CommentRepository:
+    return CommentRepository()
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 

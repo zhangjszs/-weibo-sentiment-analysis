@@ -14,8 +14,6 @@ from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, send_file
 
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from utils.api_response import error, ok
 from utils.data_provenance import demo_meta, provenance_response, real_meta
 from utils.rate_limiter import rate_limit
@@ -113,12 +111,9 @@ def _parse_demo_mode(default: bool = False) -> bool:
     return parse_demo_mode(default)
 
 
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
 
 
 def get_demo_report_data():
