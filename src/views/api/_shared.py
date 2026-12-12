@@ -39,3 +39,17 @@ def _require_authenticated_user():
     if not user:
         return None, (error("未认证", code=401), 401)
     return user, None
+
+
+def _coerce_bool(value, default: bool = False) -> bool:
+    """宽松布尔解析：None 回退 default，truthy 字符串集合与各路由原实现一致。"""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def parse_demo_mode(default: bool = False) -> bool:
+    """解析 ``?demo=`` 查询参数（platform/propagation/report 路由共用）。"""
+    return _coerce_bool(request.args.get("demo"), default)

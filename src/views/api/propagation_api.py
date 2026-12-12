@@ -8,7 +8,7 @@ import logging
 import random
 from datetime import datetime, timedelta
 
-from flask import Blueprint, request
+from flask import Blueprint
 
 from repositories.repost_repository import RepostRepository
 from services.propagation_analyzer import PropagationAnalyzer
@@ -27,7 +27,7 @@ from utils.request_validation import (
     is_valid_article_id,
 )
 
-from ._shared import API_PREFIX
+from ._shared import API_PREFIX, parse_demo_mode
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +37,7 @@ _REPOSTS_TABLE_MISSING = False
 
 
 def _parse_demo_mode(default: bool = False) -> bool:
-    raw = request.args.get("demo")
-    if raw is None:
-        return default
-    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+    return parse_demo_mode(default)
 
 
 def _normalize_reposts(rows):
