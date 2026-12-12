@@ -9,8 +9,6 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, request
 
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from services.sentiment_service import SentimentService
 from utils.api_response import error, ok
 from utils.rate_limiter import rate_limit
@@ -20,17 +18,11 @@ from ._shared import API_PREFIX
 
 logger = logging.getLogger(__name__)
 
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
+
 bigscreen_bp = Blueprint("bigscreen", __name__, url_prefix=API_PREFIX + "/bigscreen")
-
-
-
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
-
 
 # 显式演示数据：仅当路由收到 ?demo=true 且真实数据缺失时返回。
 # 默认一律返回真实数据，缺失即为空（不再静默伪造）。

@@ -13,8 +13,6 @@ from urllib.parse import unquote
 
 from flask import Blueprint, request
 
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from utils import getEchartsData, getHomeData, getTableData
 from utils.api_response import error, ok
 from utils.authz import is_admin_user
@@ -156,12 +154,9 @@ def _normalize_region_name(name, province_map):
     return name
 
 
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
 
 
 def _get_comment_hour_distribution():
@@ -182,17 +177,6 @@ def _get_recent_comments(limit=100):
 
 def _get_hot_comments(limit=5):
     return _comment_repo().get_hot_comments(limit=limit)
-
-
-def _get_with_cache(cache_key_prefix, timeout_key, fetch_fn, *args, **kwargs):
-    """通用缓存包装：命中缓存直接返回，否则调用 fetch_fn 并缓存结果。"""
-    cache_key = get_cache_key(cache_key_prefix, *args, **kwargs)
-    cached = get_cached_data(cache_key, CACHE_TIMEOUT[timeout_key])
-    if cached:
-        return cached
-    data = fetch_fn(*args, **kwargs)
-    set_cached_data(cache_key, data, CACHE_TIMEOUT[timeout_key])
-    return data
 
 
 def _build_table_search_result(hot_word):

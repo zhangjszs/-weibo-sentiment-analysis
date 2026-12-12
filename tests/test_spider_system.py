@@ -197,7 +197,7 @@ def generate_test_report():
 
     print("\n📋 使用建议:")
     if stats["working_proxies_count"] == 0:
-        print("- 建议运行 spider/proxy_fetcher.py 获取代理IP")
+        print("- 未配置本地代理，将使用直连模式")
 
     print("- 如遇403错误，请更新config.py中的Cookie")
     print("- 建议先运行小规模测试验证功能")

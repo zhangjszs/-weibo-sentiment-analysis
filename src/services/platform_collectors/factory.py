@@ -61,16 +61,6 @@ class PlatformCollectorFactory:
         return list(cls._registry.keys())
 
     @classmethod
-    def list_supported_ids(cls) -> list[str]:
-        """
-        获取支持的平台ID列表
-
-        Returns:
-            List[str]: 平台ID字符串列表
-        """
-        return [p.value for p in cls._registry.keys()]
-
-    @classmethod
     def register(cls, platform: Platform, collector_class: type[BasePlatformCollector]):
         """
         注册新的采集器
@@ -122,43 +112,5 @@ class PlatformCollectorFactory:
                 "id": platform.value,
                 **info,
             })
-
-        return results
-
-    @classmethod
-    def collect_all(
-        cls,
-        keyword: str,
-        platforms: list[Platform | str] | None = None,
-        limit: int = 20,
-    ) -> dict[str, list]:
-        """
-        从多个平台采集数据
-
-        Args:
-            keyword: 搜索关键词
-            platforms: 平台列表，None表示所有支持的平台
-            limit: 每个平台采集数量
-
-        Returns:
-            Dict[str, List]: 各平台采集结果
-        """
-        if platforms is None:
-            platforms = cls.list_supported()
-
-        results = {}
-        for platform in platforms:
-            collector = cls.get(platform)
-            if collector:
-                platform_id = platform.value if isinstance(platform, Platform) else platform
-                try:
-                    data = collector.collect(keyword, limit)
-                    results[platform_id] = [item.to_dict() for item in data]
-                except Exception as e:
-                    logger.error(f"从 {platform_id} 采集失败: {e}")
-                    results[platform_id] = []
-            else:
-                platform_id = platform if isinstance(platform, str) else platform.value
-                results[platform_id] = []
 
         return results

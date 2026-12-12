@@ -601,16 +601,5 @@ class InternetSlangProcessor:
             source="internet_enhanced"
         )
 
-    def update_slang_dictionary(self, new_slang: dict[str, str]):
-        """
-        更新网络用语词典
-
-        Args:
-            new_slang: 新的网络用语映射
-        """
-        self.abbreviations.update(new_slang)
-        logger.info(f"更新网络用语词典，新增 {len(new_slang)} 个词汇")
-
-
 # 全局上下文感知情感分析器实例
 contextual_analyzer = ContextualSentimentAnalyzer()

@@ -14,8 +14,6 @@ from requests import RequestException
 from sqlalchemy.exc import SQLAlchemyError
 
 from config.settings import Config
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from repositories.user_repository import UserRepository
 from services.spider_task_service import query_spider_task_progress, submit_spider_task
 from utils.api_response import error, ok
@@ -24,17 +22,13 @@ from utils.request_validation import get_bounded_str, get_int_arg, get_json_body
 
 from ._shared import API_PREFIX
 
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 spider_bp = Blueprint("spider", __name__, url_prefix=API_PREFIX + "/spider")
-
-
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
 
 
 def _user_repo() -> UserRepository:

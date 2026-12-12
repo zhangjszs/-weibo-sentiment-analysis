@@ -12,17 +12,15 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from flask import Blueprint, request, send_file
+from flask import Blueprint, send_file
 
-from repositories.article_repository import ArticleRepository
-from repositories.comment_repository import CommentRepository
 from utils.api_response import error, ok
 from utils.data_provenance import demo_meta, provenance_response, real_meta
 from utils.rate_limiter import rate_limit
 from utils.report_generator import ReportConfig, report_generator
 from utils.request_validation import get_bounded_str, get_json_body, sanitize_text
 
-from ._shared import API_PREFIX
+from ._shared import API_PREFIX, _coerce_bool, parse_demo_mode
 
 logger = logging.getLogger(__name__)
 
@@ -109,24 +107,13 @@ def cleanup_expired_reports(max_age_hours: float | None = None) -> int:
     return removed
 
 
-def _coerce_bool(value, default: bool = False) -> bool:
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"1", "true", "yes", "on"}
-
-
 def _parse_demo_mode(default: bool = False) -> bool:
-    return _coerce_bool(request.args.get("demo"), default)
+    return parse_demo_mode(default)
 
 
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
-
-
-def _comment_repo() -> CommentRepository:
-    return CommentRepository()
+# 仓库工厂从共享层导入（保持 _article_repo/_comment_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
+from ._shared import comment_repo as _comment_repo  # noqa: E402
 
 
 def get_demo_report_data():

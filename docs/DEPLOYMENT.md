@@ -276,10 +276,10 @@ pip install -r requirements/requirements.txt
 
 ### 代理配置（可选）
 
-```bash
-# 获取免费代理
-python spider/proxy_fetcher.py
+`SpiderConfigManager.get_working_proxy` 优先使用本地已验证代理列表
+（`PROXY_FILE`），未配置时自动直连。免费代理抓取脚本已随代理池功能下线移除。
 
+```bash
 # 测试代理
 python test_spider_system.py
 ```

@@ -70,7 +70,20 @@ class ModelBackend(ABC):
         """释放底层资源（如 ONNX session），默认无操作。"""
 
 
-class SklearnBackend(ModelBackend):
+class _LazyLoadBackend(ModelBackend):
+    """Sklearn/BERT 共享基类：``is_loaded`` 惰性触发一次 ``_load``。
+
+    子类各自实现 ``_load``（幂等）与 ``predict``。
+    """
+
+    @property
+    def is_loaded(self) -> bool:
+        if self._model is None:
+            self._load()
+        return self._model is not None
+
+
+class SklearnBackend(_LazyLoadBackend):
     """sklearn 传统模型后端，加载 ``best_sentiment_model.pkl``。"""
 
     name = "sklearn"
@@ -81,12 +94,6 @@ class SklearnBackend(ModelBackend):
         )
         self._model: Any = None
         self._metadata: dict[str, Any] = {}
-
-    @property
-    def is_loaded(self) -> bool:
-        if self._model is None:
-            self._load()
-        return self._model is not None
 
     def _load(self) -> None:
         if self._model is not None:
@@ -149,7 +156,7 @@ class SklearnBackend(ModelBackend):
         return results
 
 
-class BertBackend(ModelBackend):
+class BertBackend(_LazyLoadBackend):
     """BERT 预训练模型后端（基于 ONNX Runtime）。
 
     - 模型：``IDEA-CCNL/Erlangshen-Roberta-110M-Sentiment``（二分类）
@@ -174,12 +181,6 @@ class BertBackend(ModelBackend):
         self._model: Any = None
         self._tokenizer: Any = None
         self._id2label: dict[int, str] = {}
-
-    @property
-    def is_loaded(self) -> bool:
-        if self._model is None:
-            self._load()
-        return self._model is not None
 
     def _load(self) -> None:
         if self._model is not None:

@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, request
 
-from repositories.article_repository import ArticleRepository
 from services.platform_collectors import PlatformCollectorFactory
 from utils.api_response import error, ok
 from utils.data_provenance import (
@@ -23,7 +22,7 @@ from utils.data_provenance import (
 from utils.rate_limiter import rate_limit
 from utils.request_validation import get_int_arg
 
-from ._shared import API_PREFIX
+from ._shared import API_PREFIX, parse_demo_mode
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +39,7 @@ PLATFORM_META = {
 
 
 def _parse_demo_mode(default: bool = False) -> bool:
-    raw = request.args.get("demo")
-    if raw is None:
-        return default
-    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+    return parse_demo_mode(default)
 
 
 def _normalize_datetime(value) -> str:
@@ -54,8 +50,8 @@ def _normalize_datetime(value) -> str:
     return str(value)
 
 
-def _article_repo() -> ArticleRepository:
-    return ArticleRepository()
+# 仓库工厂从共享层导入（保持 _article_repo 补丁名）
+from ._shared import article_repo as _article_repo  # noqa: E402
 
 
 def _load_platform_data(platform: str, count: int, demo_mode: bool, keyword: str = None):

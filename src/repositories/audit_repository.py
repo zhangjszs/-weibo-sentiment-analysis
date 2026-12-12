@@ -47,22 +47,3 @@ class AuditRepository(BaseRepository):
             )
 
         return result, total
-
-    def log_action(
-        self,
-        user_id: int,
-        username: str,
-        action: str,
-        detail: str = "",
-        ip: str = "",
-    ) -> AuditLog:
-        """记录审计日志"""
-        log = AuditLog(
-            user_id=user_id,
-            username=username,
-            action=action,
-            detail=detail,
-            ip=ip,
-        )
-        self.save(log)
-        return log

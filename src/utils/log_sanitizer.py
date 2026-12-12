@@ -194,51 +194,6 @@ class LogSanitizer:
 
         return sanitized
 
-    @staticmethod
-    def sanitize_dict(data: dict, sensitive_keys: list | None = None) -> dict:
-        """
-        对字典中的敏感信息进行脱敏
-
-        Args:
-            data: 待脱敏的字典
-            sensitive_keys: 需要脱敏的键名列表
-
-        Returns:
-            dict: 脱敏后的字典
-        """
-        if not data:
-            return data
-
-        if sensitive_keys is None:
-            sensitive_keys = [
-                "password",
-                "pwd",
-                "passwd",
-                "email",
-                "phone",
-                "id_card",
-                "idcard",
-            ]
-
-        sanitized = data.copy()
-        for key in sanitized:
-            if key.lower() in [k.lower() for k in sensitive_keys]:
-                if isinstance(sanitized[key], str):
-                    if (
-                        "password" in key.lower()
-                        or "pwd" in key.lower()
-                        or "passwd" in key.lower()
-                    ):
-                        sanitized[key] = "******"
-                    elif "email" in key.lower():
-                        sanitized[key] = LogSanitizer.sanitize_email(sanitized[key])
-                    elif "phone" in key.lower():
-                        sanitized[key] = LogSanitizer.sanitize_phone(sanitized[key])
-                    elif "id_card" in key.lower() or "idcard" in key.lower():
-                        sanitized[key] = LogSanitizer.sanitize_id_card(sanitized[key])
-
-        return sanitized
-
 
 class SafeLogger:
     """安全的日志记录器，自动进行脱敏处理"""

@@ -7,7 +7,7 @@
 
 使用说明：
 1. 首次使用前请更新HEADERS中的Cookie和User-Agent
-2. 运行proxy_fetcher.py获取免费代理IP
+2. 如需代理，将 ip:port 列表写入 PROXY_FILE（JSON）
 3. 根据需要调整请求频率和超时参数
 """
 
@@ -303,30 +303,9 @@ class SpiderConfigManager:
             logger.debug(f"代理测试异常: {proxy_ip} ({e})")
             return False
 
-    def add_proxy(self, proxy_ip):
-        """
-        添加新代理到可用列表
-        自动测试可用性
-
-        Args:
-            proxy_ip: 代理地址
-        """
-        if proxy_ip not in self.working_proxies:
-            if self.test_proxy(proxy_ip):
-                with self.proxy_lock:
-                    self.working_proxies.append(proxy_ip)
-                    self._save_working_proxies()
-                logger.info(f"添加可用代理: {proxy_ip}")
-                return True
-            else:
-                logger.warning(f"代理不可用: {proxy_ip}")
-                return False
-        return True
-
     def get_working_proxy(self, verify: bool = False):
         """
-        获取一个可用的代理配置
-        优先使用本地代理，不足时从代理池自动获取
+        获取一个可用的代理配置（仅本地已验证代理列表；代理池已下线）
 
         Args:
             verify: 是否验证代理可用性（默认False以提高效率）
@@ -337,11 +316,7 @@ class SpiderConfigManager:
         if not self.USE_PROXY:
             return None
 
-        proxy = self._pick_local_proxy(verify)
-        if proxy is not None:
-            return proxy
-
-        return self._fetch_proxy_from_pool()
+        return self._pick_local_proxy(verify)
 
     def _pick_local_proxy(self, verify: bool):
         """从本地已验证代理列表中选取一个
@@ -369,32 +344,6 @@ class SpiderConfigManager:
             self._save_working_proxies()
             logger.warning(f"移除失效代理: {proxy_ip}")
             return None
-
-    def _fetch_proxy_from_pool(self):
-        """从远程代理池获取代理
-
-        Returns:
-            dict: 代理配置字典；获取失败时返回 None
-        """
-        try:
-            from proxy_pool import get_proxy_pool
-        except ImportError:
-            logger.debug("代理池模块未加载")
-            return None
-
-        try:
-            pool = get_proxy_pool()
-            proxy_dict = pool.get_proxy_dict()
-        except (ConnectionError, OSError) as e:
-            logger.warning(f"从代理池获取代理失败: {e}")
-            return None
-
-        if proxy_dict:
-            logger.info(f"从代理池获取代理: {proxy_dict.get('http', '')}")
-            return proxy_dict
-
-        logger.warning("未找到可用代理，将使用直连")
-        return None
 
     @staticmethod
     def _make_proxy_dict(proxy_ip: str) -> dict:
@@ -566,21 +515,6 @@ class SpiderConfigManager:
             "delay_range": self.DEFAULT_DELAY,
             "max_retries": self.MAX_RETRIES,
         }
-
-    def update_headers(self, new_headers):
-        """
-        更新基础请求头
-
-        Args:
-            new_headers: 新的请求头字典
-        """
-        self.BASE_HEADERS.update(new_headers)
-        logger.info("请求头已更新")
-
-    def reload_proxies(self):
-        """重新加载代理列表"""
-        self._load_working_proxies()
-        logger.info(f"重新加载代理完成，当前可用: {len(self.working_proxies)} 个")
 
 
 # ===== 全局配置实例 =====

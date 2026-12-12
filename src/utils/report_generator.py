@@ -61,17 +61,18 @@ def _chart_to_image_stream(chart_bytes: bytes):
     return Image(buf, width=14 * cm, height=9 * cm)
 
 
-def _chart_to_pptx_stream(chart_bytes: bytes):
-    import io
-
-    return io.BytesIO(chart_bytes)
-
-
 TEMPLATE_SECTIONS = {
     "brief": ["summary", "sentiment"],
     "standard": ["summary", "sentiment", "topics", "alerts"],
     "detailed": ["summary", "sentiment", "topics", "alerts", "trend"],
 }
+
+
+def resolve_report_sections(config: "ReportConfig") -> list[str]:
+    """PDF/PPT 共用：从配置解析报告章节列表。"""
+    if config.sections:
+        return config.sections
+    return TEMPLATE_SECTIONS.get(config.template, TEMPLATE_SECTIONS["standard"])
 
 
 @dataclass
@@ -163,9 +164,7 @@ class PDFReportGenerator:
 
     def _resolve_sections(self, config: ReportConfig) -> list[str]:
         """从配置中解析要包含的章节列表"""
-        if config.sections:
-            return config.sections
-        return TEMPLATE_SECTIONS.get(config.template, TEMPLATE_SECTIONS["standard"])
+        return resolve_report_sections(config)
 
     def _build_header(self, story: list, config: ReportConfig) -> None:
         """构建报告头部（标题、副标题、日期）"""
@@ -370,11 +369,9 @@ class PPTReportGenerator:
             return None
         return render_func(data)
 
+    # _resolve_sections 与 PDFReportGenerator 逻辑相同，提取为模块级函数共享
     def _resolve_sections(self, config: ReportConfig) -> list[str]:
-        """从配置中解析要包含的章节列表"""
-        if config.sections:
-            return config.sections
-        return TEMPLATE_SECTIONS.get(config.template, TEMPLATE_SECTIONS["standard"])
+        return resolve_report_sections(config)
 
     def _add_slide_title(self, slide, title_text: str) -> None:
         """为幻灯片添加标题文本框"""

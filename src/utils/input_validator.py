@@ -246,41 +246,6 @@ class InputValidator:
 
         return sanitized
 
-    @staticmethod
-    def validate_and_sanitize(text: str, input_type: str = "text") -> dict:
-        """
-        验证并清理输入
-
-        Args:
-            text: 待验证和清理的文本
-            input_type: 输入类型 ('username', 'password', 'keyword', 'text')
-
-        Returns:
-            dict: {'valid': bool, 'message': str, 'sanitized': str}
-        """
-        result = {"valid": False, "message": "", "sanitized": ""}
-
-        # 根据输入类型进行验证
-        if input_type == "username":
-            validation = InputValidator.validate_username(text)
-        elif input_type == "password":
-            validation = InputValidator.validate_password(text)
-        elif input_type == "keyword":
-            validation = InputValidator.validate_keyword(text)
-        else:
-            validation = {"valid": True, "message": "文本格式正确"}
-
-        if not validation["valid"]:
-            result["message"] = validation["message"]
-            return result
-
-        # 清理输入
-        result["sanitized"] = InputValidator.sanitize_input(text)
-        result["valid"] = True
-        result["message"] = validation["message"]
-
-        return result
-
 
 def validate_username(username: str) -> dict:
     """便捷函数：验证用户名"""

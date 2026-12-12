@@ -250,18 +250,6 @@ class ModelDataProcessor:
             logger.error(f"数据处理流水线异常: {e}")
             return False
 
-    def cleanup_temp_files(self):
-        """清理临时文件 - 安全版"""
-        temp_files = [self.target_txt, self.target_csv, self.freq_csv]
-
-        for file_path in temp_files:
-            try:
-                if file_path.exists():
-                    file_path.unlink()
-                    logger.info(f"已删除临时文件: {file_path}")
-            except Exception as e:
-                logger.warning(f"删除文件失败 {file_path}: {e}")
-
 
 def main():
     """主函数 - 入口点"""
