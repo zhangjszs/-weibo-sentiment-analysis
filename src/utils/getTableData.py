@@ -157,6 +157,9 @@ def getTableDataArticle(flag):
         return result_rows
     except Exception as e:
         logger.warning(f"批量情感分析失败，降级到逐条分析: {e}")
+        from services.snownlp_accel import ensure_fast_seg
+
+        ensure_fast_seg()
         result_rows = []
         for item in table_list:
             row = list(item)

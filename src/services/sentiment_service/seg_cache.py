@@ -52,6 +52,24 @@ def seg_cache_clear() -> None:
         _lru_seg.cache_clear()
 
 
+def seg_cache_rewrap(new_base) -> bool:
+    """把缓存底层换成另一个分词实现（如 Rust 加速版），保持缓存始终在最外层。
+
+    返回 True 表示缓存已启用并完成重挂；未启用时返回 False，由调用方
+    直接安装其实现。重挂等价于 ``new_base`` 的透明 LRU 包装。
+    """
+    global _orig_seg, _lru_seg
+    if _installed_seg is None:
+        return False
+    import snownlp.seg
+
+    _orig_seg = new_base
+    _lru_seg = functools.lru_cache(maxsize=_SEG_CACHE_MAX)(_orig_seg)
+    snownlp.seg.seg = _installed_seg
+    logger.debug("snownlp seg cache rewrapped around %r", new_base)
+    return True
+
+
 def seg_cache_stats() -> dict:
     """返回 (hits, misses, currsize) 便于观测。"""
     if _lru_seg is None:
