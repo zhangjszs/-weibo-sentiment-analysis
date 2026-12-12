@@ -19,8 +19,12 @@ from snownlp import SnowNLP
 from config.settings import Config
 
 from ..sentiment_dictionaries import sentiment_dict
+from . import seg_cache
 from .cache import get_from_cache, save_to_cache
 from .models import SentimentResult, SentimentSchema
+
+# 零行为变更的纯性能层：snownlp 分词结果 LRU（见 seg_cache 模块说明）
+seg_cache.seg_cache_enable()
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +39,9 @@ class SentimentStrategy(ABC):
 
 class SnowNLPStrategy(SentimentStrategy):
     """基础策略: 使用 SnowNLP (本地/快速)"""
+
+    # 关键词记忆化缓存（文本 -> keywords 列表）；纯函数结果，零行为差异
+    _keywords_cache: dict = {}
 
     # 预定义的模式和词典（类变量，避免重复创建）
     negation_patterns = {'不', '没', '无', '非', '未', '别', '不要', '没有', '不是', '不会', '不能'}
@@ -167,7 +174,21 @@ class SnowNLPStrategy(SentimentStrategy):
         "平静": ["平静", "淡定", "从容"],
     }
 
+    _KEYWORDS_CACHE_MAX = 50000
+
     def _extract_keywords(self, s, pos_words, neg_words, emotion, text) -> list:
+        # 关键词只依赖文本本身（TextRank 确定性输出），按文本记忆化：
+        # warm 路径 TextRank solve 占 analyze 的 86%，缓存后 simple 模式
+        # 批量 ~44x（基准见 scripts/bench_sentiment_hotpath.py）。
+        cached = self._keywords_cache.get(text)
+        if cached is not None:
+            return cached
+        result = self._compute_keywords(s, pos_words, neg_words, emotion, text)
+        if len(self._keywords_cache) < self._KEYWORDS_CACHE_MAX:
+            self._keywords_cache[text] = result
+        return result
+
+    def _compute_keywords(self, s, pos_words, neg_words, emotion, text) -> list:
         base = s.keywords(10)
         base_set = set(base)
         sentiment_kw = [w for w in (pos_words + neg_words) if w in base_set]
@@ -542,12 +563,11 @@ class CustomModelStrategy(SentimentStrategy):
         self, text: str, label: str, score: float, processing_time: float,
         snow_strategy: "SnowNLPStrategy", backend_name: str,
     ) -> SentimentResult:
-        keywords = self._extract_model_keywords(text)
-        emotion = None
-        try:
-            emotion = snow_strategy.analyze(text).emotion
-        except (ValueError, AttributeError):
-            pass
+        # 只做一次 SnowNLP 分析，emotion / keywords / 中性融合全部复用同一结果
+        # （旧实现最多分析两次 + 关键词再建一个 SnowNLP，纯浪费）。
+        snow_result = snow_strategy.analyze(text)
+        keywords = snow_result.keywords
+        emotion = snow_result.emotion
 
         reasoning = self._build_model_reasoning(label, score, emotion, backend_name)
 
@@ -559,7 +579,6 @@ class CustomModelStrategy(SentimentStrategy):
 
         # 中性且低置信度时，融合 SnowNLP 结果做二次判定
         if label == "neutral" and score < 0.7:
-            snow_result = snow_strategy.analyze(text)
             if snow_result.label != "neutral":
                 label = snow_result.label
                 score = (score + snow_result.score) / 2
