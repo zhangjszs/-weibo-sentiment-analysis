@@ -30,6 +30,36 @@ seg_cache.seg_cache_enable()
 logger = logging.getLogger(__name__)
 
 
+def _make_snownlp(text: str) -> SnowNLP:
+    """构造 SnowNLP 文档对象，跳过 sentiments/keywords 不用的 BM25 初始化。
+
+    ``SnowNLP.__init__`` 会对整篇文本建 BM25 索引（纯 Python ~0.03ms/次），
+    而本模块只用 ``sentiments``/``keywords``/``words``，均不触碰 ``bm25``。
+    用 ``__new__`` 只设 ``doc``；若未来 snownlp 在 __init__ 增加必需属性，
+    差分测试（analyze 全字段对照）会立刻暴露。SnowNLP 非类（测试替身）时
+    回退常规构造。
+    """
+    try:
+        doc = object.__new__(SnowNLP)
+    except TypeError:
+        return SnowNLP(text)
+    doc.doc = text
+    return doc
+
+
+_monitor_instance = None
+
+
+def _get_monitor():
+    """进程内缓存的 ModelMonitor 单例（避免每次预测重走构造的建目录/迁移检查）。"""
+    global _monitor_instance
+    if _monitor_instance is None:
+        from model.model_monitor import ModelMonitor
+
+        _monitor_instance = ModelMonitor()
+    return _monitor_instance
+
+
 class SentimentStrategy(ABC):
     """情感分析策略基类"""
 
@@ -76,7 +106,7 @@ class SnowNLPStrategy(SentimentStrategy):
         return max(0.0, 0.5 - (0.5 - score) * factor)
 
     def _compute_scores(self, text: str):
-        s = SnowNLP(text)
+        s = _make_snownlp(text)
         snownlp_score = s.sentiments
         dict_score, pos_words, neg_words = sentiment_dict.get_sentiment_score(text)
 
@@ -540,7 +570,7 @@ class CustomModelStrategy(SentimentStrategy):
     def _extract_model_keywords(text: str) -> list:
         try:
             ensure_fast_seg()
-            s = SnowNLP(text)
+            s = _make_snownlp(text)
             base = s.keywords(10)
             pos_set = {'好', '优秀', '棒', '赞', '满意', '喜欢', '高兴', '开心', '快乐', '幸福',
                        '美好', '精彩', '出色', '成功', '完美', 'yyds', '666', 'nb', '厉害', 'nice'}
@@ -552,7 +582,7 @@ class CustomModelStrategy(SentimentStrategy):
             return result[:5]
         except (ValueError, AttributeError):
             try:
-                return SnowNLP(text).keywords(5)
+                return _make_snownlp(text).keywords(5)
             except (ValueError, AttributeError):
                 return []
 
@@ -583,8 +613,7 @@ class CustomModelStrategy(SentimentStrategy):
         reasoning = self._build_model_reasoning(label, score, emotion, backend_name)
 
         try:
-            from model.model_monitor import ModelMonitor
-            ModelMonitor().log_prediction(text, label, score, processing_time)
+            _get_monitor().log_prediction(text, label, score, processing_time)
         except (ImportError, AttributeError):
             pass
 

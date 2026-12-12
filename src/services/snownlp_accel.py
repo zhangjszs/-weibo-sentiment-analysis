@@ -187,10 +187,22 @@ def segment(text: str) -> list[str]:
     if _STATE != "on" or _HAN is None:
         return _ORIG_SEG(text)
     try:
-        _, spans = _split(text)
+        pieces, spans = _split(text)
         if not spans:
-            return _assemble(text, [])
-        return _assemble(text, _HAN(spans))
+            han_words: list[list[str]] = []
+        else:
+            han_words = _HAN(spans)
+        if len(han_words) != len(spans):
+            raise RuntimeError(
+                f"segment_han returned {len(han_words)} spans, expected {len(spans)}"
+            )
+        out: list[str] = []
+        for kind, value in pieces:
+            if kind == "h":
+                out.extend(han_words[value])
+            else:
+                out.append(value)
+        return out
     except Exception as exc:
         logger.warning("weibo_core.segment_han failed, falling back: %s", exc)
         return _ORIG_SEG(text)

@@ -68,3 +68,41 @@
 - **未测层面**：Repository/MySQL、Redis 缓存、词云（1800s 文件缓存兜底）与
   前端 bundle（已受预算门禁约束）——本机无 MySQL/Redis 实例，无法做同负载
   前后对比，留待 CI integration 环境补充。
+
+---
+
+# 追加：Rust 分词加速与冷路径复测（阶段三/四）
+
+- 环境同上；负载：2000 条全新文本、独立子进程、双臂独立语料（`scripts/bench_cold_ab.py`，
+  每阶段独立种子 + 清缓存；后端 jieba 首次初始化预热排除，与分词无关）
+- 等价性：`tests/test_snownlp_accel_differential.py`——10,018 条多样化文本 seg 逐条一致、
+  标签子集一致、simple/custom 全字段同进程一致；异常输入（孤代理/NUL/2000 字）覆盖；
+  扩展禁用（`WEIBO_CORE_RUST=0`）子进程回退验证。CI `rust-core` job 现构建 wheel 后真跑该套件。
+
+| 场景（冷批 n=2000，median×3） | 纯 Python | Rust（同代码其余部分） | 加速 |
+|---|---:|---:|---:|
+| seg 本体（`scripts/bench_snownlp_seg.py`） | 2.10ms/条 | 0.024ms/条 | **~89x** |
+| simple analyze 冷批 | 780–905ms | 144–203ms | **4.4–5.4x** |
+| custom analyze 冷批 | 1296–1808ms | 548–812ms | **1.9–3.3x** |
+| SnowNLP sentiments+keywords | 3.67ms | 0.035ms | **~106x** |
+
+注：custom 两轮间波动大（共享日志文件、机器负载），报区间不报单点。
+Rust 模型一次性加载 ~1.1–1.5s（懒加载于首次 analyze）；扩展缺失自动回退 Python。
+
+阶段四同批落地的三项零行为优化：分词单趟 `_split`、跳过无用的 SnowNLP BM25 初始化
+（`_make_snownlp`，`__new__` 只设 doc）、ModelMonitor 进程内单例。NDJSON 行数统计摊薄
+（每 32 次追加数一次）消除冷批剖析发现的 ~0.75ms/条计数开销。
+
+## 剩余冷成本（Rust 后 profile）与阻塞项
+
+- **TextRank `solve`**：冷 simple 的最大剩余项（纯 Python 迭代至收敛）。Rust 化需逐位
+  复刻浮点迭代与并列截断，keywords 边界项本身跨进程即不确定，收益/风险不划算，未做。
+- **sklearn 后端 jieba 预处理**：custom 冷批的固定成本（~0.17ms/条），其分词结果即模型
+  输入分布，替换即行为变更（同 jieba 换 snownlp 的否决理由），不做。
+- **MySQL/Redis**：本机无实例。`scripts/bench_repo_sqlite.py` 给出查询形状基线
+  （20k 评论：各探针 1–2 条 SQL、无 N+1；find_with_filter 2 条为 count+page 正常形态），
+  绝对值仅限 SQLite 同机对照。真实数字以 CI integration job（成功）与 staging 为准。
+- **前端**：bundle 预算门禁内（入口 JS 284KB/327KB）；`china.json`（984KB 源文件）已懒加载
+  且走静态缓存，无浏览器级计时证据前不做猜测性优化。
+- 10x 全链路冷目标未达成：分词本体 ~89x 已远超，但 TextRank + jieba 后端构成全链路地板
+  （simple 冷批理论上限约 6x、custom 约 3x，按当前剖面）。

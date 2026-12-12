@@ -301,3 +301,19 @@ jobs:
           .venv-maturin/bin/maturin build --release --interpreter .venv-maturin/bin/python
           uv pip install --python .venv-maturin/bin/python --find-links target/wheels weibo_core
           .venv-maturin/bin/python -c "import weibo_core; print('weibo_core', weibo_core.version())"
+
+      # Differential parity must run against the freshly built extension:
+      # backend-fast installs no weibo_core, so without this step the 10k-text
+      # SnowNLP parity suite would silently skip in CI.
+      - name: SnowNLP accel differential tests against built extension
+        env:
+          FLASK_ENV: development
+          SECRET_KEY: ci-test-secret-key-must-be-at-least-32-characters-long
+          JWT_SECRET_KEY: ci-test-jwt-secret-key-must-be-at-least-32-characters-long
+          ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+          ADMIN_USERS: admin
+        run: |
+          uv pip install --python rust/weibo_core/.venv-maturin/bin/python \
+            -r requirements/requirements.txt -r requirements/requirements-ci.txt
+          rust/weibo_core/.venv-maturin/bin/python -m pytest \
+            tests/test_snownlp_accel.py tests/test_snownlp_accel_differential.py -m unit
