@@ -51,7 +51,7 @@ except ImportError:
 
 
 def load_data(csv_path: str | Path) -> pd.DataFrame:
-    """读取csv为DataFrame"""
+    """读取csv为DataFrame（与 model.trainModel.load_data 保持同一清洗语义）"""
     return (
         pd.read_csv(csv_path, header=None, names=["text", "label"])
         .dropna(subset=["text", "label"])
