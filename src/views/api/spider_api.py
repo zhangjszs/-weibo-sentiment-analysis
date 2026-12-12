@@ -71,13 +71,30 @@ def _add_history(action, status, detail="", count=0):
 
 
 def _progress_to_percent(progress_meta: dict) -> int:
+    """∀ 输入：结果 ∈ [0, 100] 且不抛错（7806eb8 后续）。
+
+    total>0 时按 current/total 计算并双向钳制；否则回退 progress 字段
+    同样钳制——此前回退路径未钳制且非数值时 int() 直接抛错。
+    """
+
+    def _safe_int(value) -> int:
+        if isinstance(value, bool) or value is None:
+            return 0
+        try:
+            return int(value)
+        except (TypeError, ValueError, OverflowError):
+            try:
+                return int(float(value))
+            except (TypeError, ValueError, OverflowError):
+                return 0
+
     if not isinstance(progress_meta, dict):
         return 0
-    current = progress_meta.get("current", 0)
-    total = progress_meta.get("total", 0)
-    if isinstance(total, int) and total > 0:
-        return min(100, int((max(current, 0) / total) * 100))
-    return int(progress_meta.get("progress", 0) or 0)
+    total = _safe_int(progress_meta.get("total", 0))
+    if total > 0:
+        current = _safe_int(progress_meta.get("current", 0))
+        return max(0, min(100, int((current / total) * 100)))
+    return max(0, min(100, _safe_int(progress_meta.get("progress", 0))))
 
 
 def _extract_result_count(result: dict) -> int:

@@ -171,7 +171,9 @@ request.interceptors.response.use(
   (response: AxiosResponse<ResponseEnvelope>) => {
     const config = response.config as InternalRequestConfig | undefined
     if (config?._loadingShown) hideLoading()
-    const res = response.data
+    // 非包络响应体（null/空串等）不得在此抛 TypeError：收敛为空包络走下方
+    // 默认错误分支 reject（#18 后续属性测试发现的 totality 缺口）
+    const res = response.data || ({} as ResponseEnvelope)
 
     // 成功：2xx 包络直接透出（含 201 Created / 202 Accepted），调用方按 res.code 分流。
     // 后端包络 code 与 HTTP 状态对齐：alert 创建→201、ML 异步任务→202。

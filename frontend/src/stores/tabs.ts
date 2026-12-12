@@ -21,19 +21,38 @@ const HOME_TAB: TabItem = {
 const STORAGE_TABS_KEY = 'weibo_tabs'
 const STORAGE_ACTIVE_KEY = 'weibo_active_tab'
 
-// #136：localStorage 中的页签快照按 TabItem[] 断言恢复。
-// 断言而非校验：保持迁移前的宽松恢复行为——不对持久化内容做字段校验、
-// 不过滤脏数据、不新增回退分支（#131 的 41 个用例锁定该宽松语义）。
+// #136：localStorage 中的页签快照按 TabItem[] 恢复。
+// #20 后续属性测试收敛：旧版本/手工编辑过的快照可能含重复名、多个 Home、
+// Home 不在首位、Home 被标为可关闭、或没有字符串 name 的条目——这些都会
+// 破坏工作区不变式（名称唯一、Home 首位且不可关、activeTab 指向现有页签），
+// 且运行期无法自愈。恢复时统一归一化：同名只留首个、丢弃无名条目、Home
+// 置首并强制不可关闭；其余字段仍宽松透传（#131 的既有用例保持不变）。
 function loadTabsFromStorage(): TabItem[] {
   try {
     const saved = localStorage.getItem(STORAGE_TABS_KEY)
     if (saved) {
-      const parsed = JSON.parse(saved) as TabItem[]
+      const parsed = JSON.parse(saved) as unknown
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Ensure home tab is always first
-        const hasHome = parsed.some((t) => t.name === HOME_TAB.name)
-        if (!hasHome) parsed.unshift(HOME_TAB)
-        return parsed
+        const seen = new Set<string>()
+        const rest: TabItem[] = []
+        let home: TabItem = { ...HOME_TAB }
+        for (const entry of parsed as Array<Partial<TabItem>>) {
+          if (
+            !entry ||
+            typeof entry.name !== 'string' ||
+            entry.name === '' ||
+            seen.has(entry.name)
+          ) {
+            continue
+          }
+          seen.add(entry.name)
+          if (entry.name === HOME_TAB.name) {
+            home = { ...HOME_TAB, ...entry, closable: false }
+          } else {
+            rest.push(entry as TabItem)
+          }
+        }
+        return [home, ...rest]
       }
     }
   } catch {

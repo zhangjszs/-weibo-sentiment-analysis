@@ -50,6 +50,18 @@ def target_config(compose):
 
 
 def account_sql(user, database, password):
+    # 纵深防御：即便绕过 target_config 直调本函数，注入形态的标识符/口令
+    # 也必须先被拒——校验规则与 target_config 保持一致（#163 后续）
+    if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,32}", user) or user.lower() == "root":
+        raise MigrationError("应用账号必须为专用非 root 名称（字母、数字、下划线）。")
+    if (
+        not isinstance(database, str)
+        or not re.fullmatch(r"[A-Za-z0-9]{1,64}", database)
+        or database.lower() in {"mysql", "sys", "information_schema", "performance_schema"}
+    ):
+        raise MigrationError("业务库名必须仅含字母和数字，且不能是系统库；其他名称需人工迁移。")
+    if not isinstance(password, str) or not re.fullmatch(r"[0-9a-fA-F]{32,}", password):
+        raise MigrationError("MYSQL_PASSWORD 必须为至少 32 位随机十六进制字符串。")
     account = f"'{user}'@'%'"
     return (
         f"CREATE USER IF NOT EXISTS {account} IDENTIFIED BY '{password}';\n"

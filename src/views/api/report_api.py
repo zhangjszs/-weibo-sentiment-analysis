@@ -221,17 +221,21 @@ def _report_time_range(report_data: dict) -> tuple[datetime, datetime]:
     provenance 契约要求 data_count > 0 时必须给出 time_range；
     报告统计的是已采集数据，其分析窗口由 report_data["trend"] 声明。
     """
-    dates = sorted(
-        {
-            str(item.get("date"))[:10]
-            for item in (report_data.get("trend") or [])
-            if isinstance(item, dict) and item.get("date")
-        }
-    )
-    if dates:
-        start = datetime.fromisoformat(dates[0]).replace(tzinfo=UTC)
-        end = datetime.fromisoformat(dates[-1]).replace(tzinfo=UTC)
-        return (start, end)
+    # 与 derive_time_range 同口径：无法解析的 date 跳过而非抛错——此前裸
+    # fromisoformat 使一条坏 trend 数据在文件已生成后整请求 500（56c75b3 后续）
+    parsed_dates = []
+    for item in report_data.get("trend") or []:
+        if not isinstance(item, dict) or not item.get("date"):
+            continue
+        try:
+            parsed_dates.append(datetime.fromisoformat(str(item.get("date"))[:10]))
+        except ValueError:
+            continue
+    if parsed_dates:
+        return (
+            min(parsed_dates).replace(tzinfo=UTC),
+            max(parsed_dates).replace(tzinfo=UTC),
+        )
     now = datetime.now(UTC)
     return (now - timedelta(days=_REPORT_TREND_DAYS), now)
 

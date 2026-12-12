@@ -210,7 +210,23 @@ class TestApiPrefixAlias:
         # timestamp / request_id differ per request, compare stable fields
         assert redirected_json["code"] == direct_json["code"]
         assert redirected_json["msg"] == direct_json["msg"]
-        assert redirected_json["data"] == direct_json["data"]
+
+        def _stable(payload):
+            # meta 现随成功响应一同返回（G-PROV-1 修复后 data_api 不再吞 meta）：
+            # generated_at 与无时间戳数据回退的 time_range 每请求都不同，剔除易变字段后比对
+            payload = dict(payload)
+            meta = dict(payload.get("meta") or {})
+            meta.pop("generated_at", None)
+            payload["meta"] = meta
+            return payload
+
+        direct_data = direct_json["data"]
+        redirected_data = redirected_json["data"]
+        if isinstance(direct_data, dict) and isinstance(direct_data.get("meta"), dict):
+            # 无可解析时间戳时 time_range 回退当前时刻窗，两请求必然不同
+            for item in (direct_data, redirected_data):
+                item["meta"].pop("time_range", None)
+        assert _stable(redirected_data) == _stable(direct_data)
 
     def test_legacy_307_preserves_method(self, authed_client):
         """307 应保持方法，POST 重定向后仍为 POST（验证 Location 即可，客户端需手动跟随）"""

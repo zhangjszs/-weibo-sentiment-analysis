@@ -151,14 +151,27 @@ def _validate(
     time_range: tuple[datetime, datetime] | None,
 ) -> None:
     """Raise ``ValueError`` if the common provenance invariants are violated."""
-    if data_count is not None and (not isinstance(data_count, int) or data_count < 0):
+    if isinstance(data_count, bool) or not isinstance(data_count, int) or data_count < 0:
         raise ValueError(f"data_count must be a non-negative integer, got {data_count!r}")
     if time_range is not None:
         if not isinstance(time_range, (tuple, list)) or len(time_range) != 2:
             raise ValueError(
                 f"time_range must be a (start, end) tuple, got {time_range!r}"
             )
-    elif data_count is not None and data_count > 0:
+        start, end = time_range
+        for endpoint in (start, end):
+            if endpoint is not None and not isinstance(endpoint, datetime):
+                raise ValueError(
+                    f"time_range endpoints must be datetime or None, got {time_range!r}"
+                )
+        if start is not None and end is not None:
+            try:
+                reversed_range = start > end
+            except TypeError:  # naive 与 aware 混排不可比较，同样视为非法窗口
+                reversed_range = True
+            if reversed_range:
+                raise ValueError(f"time_range start must not exceed end, got {time_range!r}")
+    elif data_count > 0:
         raise ValueError("time_range is required when data_count > 0")
 
 

@@ -13,6 +13,8 @@ MySQL 不允许对 TEXT/BLOB 列直接建索引，必须给前缀长度，否则
 
 from __future__ import annotations
 
+import re
+
 import sqlalchemy as sa
 
 TEXT_TYPES = frozenset(
@@ -74,6 +76,10 @@ def mysql_index_columns(conn, table_name: str, columns: list[str]) -> list:
     result = []
     for column in columns:
         if data_types.get(column.upper(), "") in TEXT_TYPES:
+            # 前缀表达式直接拼进 sa.text：列名必须是裸标识符，含括号/引号/
+            # 分号的值若漏进来会变成任意 SQL 文本——非法标识符拒绝而非渲染（#27 后续）
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", column):
+                raise ValueError(f"invalid index column identifier: {column!r}")
             result.append(sa.text(f"{column}({PREFIX_LENGTH})"))
         else:
             result.append(column)

@@ -19,6 +19,7 @@ import sys
 import time
 import uuid
 from datetime import datetime
+from urllib.parse import urlparse
 
 from flask import Flask, g, jsonify, redirect, render_template, request, session
 from flask_compress import Compress
@@ -189,9 +190,17 @@ def _validate_origin_for_state_change():
     # Origin 缺失：回退到 Referer（部分隐私模式会去掉 Origin）
     referer = request.headers.get("Referer", "")
     if referer:
-        for allowed in Config.ALLOWED_ORIGINS:
-            if referer.startswith(allowed):
-                return None
+        # 按 scheme://netloc 精确匹配允许源：此前 startswith 前缀匹配会放行
+        # http://localhost:3000.evil.example/ 这类后缀域名（#8 后续属性测试发现）
+        parsed_referer = urlparse(referer)
+        referer_origin = (
+            f"{parsed_referer.scheme}://{parsed_referer.netloc}"
+            if parsed_referer.scheme and parsed_referer.netloc
+            else ""
+        )
+        normalized_allowed = {origin.rstrip("/") for origin in Config.ALLOWED_ORIGINS}
+        if referer_origin in normalized_allowed:
+            return None
         logger.warning(
             "CSRF Referer 校验失败: referer=%s path=%s method=%s ip=%s",
             referer, request.path, request.method, get_client_ip(),
@@ -603,6 +612,15 @@ def create_app() -> Flask:
         if request.path.startswith("/api/") or request.path.startswith("/getAllData/"):
             return error("请求的资源不存在", code=404), 404
         return render_template("404.html"), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(err):  # noqa: ARG001
+        # #12 后续：此前无 405 处理，/api/* 方法不匹配落到 Werkzeug 默认 HTML 页，
+        # 破坏统一 JSON envelope 契约（405 与 404/500 同轨处理）
+        logger.warning(f"405错误: {request.method} {request.path}")
+        if request.path.startswith("/api/") or request.path.startswith("/getAllData/"):
+            return error("请求方法不允许", code=405), 405
+        return render_template("error.html", error_message="请求方法不允许"), 405
 
     @app.errorhandler(500)
     def internal_server_error(err):  # noqa: ARG001

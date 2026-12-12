@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 from urllib.parse import urlparse
 
@@ -36,14 +37,19 @@ def _parse_int_env(name: str, default: int) -> int:
 
 
 def _parse_float_env(name: str, default: float) -> float:
-    """import 期无异常浮点解析：非法值回退 default，详情由 validate() 汇总报错。"""
+    """import 期无异常浮点解析：非法值回退 default，详情由 validate() 汇总报错。
+
+    ``inf``/``nan`` 字面量能被 ``float()`` 解析但不是可用配置（如延时），
+    同样回退 default 并由 validate() 报错。
+    """
     raw = os.getenv(name)
     if raw is None or not str(raw).strip():
         return default
     try:
-        return float(str(raw).strip())
+        value = float(str(raw).strip())
     except (TypeError, ValueError):
         return default
+    return value if math.isfinite(value) else default
 
 
 def _inject_redis_password(url: str, password: str) -> str:
@@ -65,7 +71,10 @@ def _inject_redis_password(url: str, password: str) -> str:
         userinfo = f":{quote(password, safe='')}"
         if parsed.username:
             userinfo = f"{parsed.username}{userinfo}"
-        netloc = f"{userinfo}@{parsed.hostname or 'localhost'}"
+        host = parsed.hostname or "localhost"
+        if ":" in host:  # IPv6 字面量必须保留方括号，否则重组出非法 URL
+            host = f"[{host}]"
+        netloc = f"{userinfo}@{host}"
         if parsed.port:
             netloc += f":{parsed.port}"
         return urlunparse(
@@ -101,18 +110,28 @@ def _get_signing_key(name: str, env: str) -> str | None:
 
 
 def _parse_redis_url(url: str) -> dict[str, str | int]:
-    parsed = urlparse(url)
-    db_raw = (parsed.path or "/0").lstrip("/") or "0"
+    """任意 URL 文本的安全解析：hostname/port/password 访问均可能抛错
+    （非法 IPv6 字面量、越界端口），一律回退默认连接参数，永不崩 import（#13）。"""
+    fallback = {"host": "localhost", "port": 6379, "db": 0, "password": ""}
     try:
-        db = int(db_raw)
-    except ValueError:
-        db = 0
-    return {
-        "host": parsed.hostname or "localhost",
-        "port": parsed.port or 6379,
-        "db": db,
-        "password": parsed.password or "",
-    }
+        parsed = urlparse(url)
+        db_raw = (parsed.path or "/0").lstrip("/") or "0"
+        try:
+            db = int(db_raw)
+        except (TypeError, ValueError):
+            db = 0
+        try:
+            port = parsed.port or 6379
+        except ValueError:
+            port = 6379
+        return {
+            "host": parsed.hostname or "localhost",
+            "port": port,
+            "db": db,
+            "password": parsed.password or "",
+        }
+    except (TypeError, ValueError):
+        return dict(fallback)
 
 
 class Config:
@@ -194,9 +213,9 @@ class Config:
     )
     SPIDER_TIMEOUT = _parse_int_env("SPIDER_TIMEOUT", 45)
     SPIDER_DELAY = _parse_float_env("SPIDER_DELAY", 15.0)
-    SPIDER_RETRIES = int(
-        os.getenv("SPIDER_MAX_RETRIES", 3)
-    )  # env var: SPIDER_MAX_RETRIES
+    SPIDER_RETRIES = _parse_int_env(
+        "SPIDER_MAX_RETRIES", 3
+    )  # env var: SPIDER_MAX_RETRIES（与 _NUMERIC_ENVS 对齐，非法值回退而非崩 import，#13）
     SPIDER_USE_PROXY = os.getenv("SPIDER_USE_PROXY", "True").lower() == "true"
     SPIDER_SERVICE_ENABLED = (
         os.getenv("SPIDER_SERVICE_ENABLED", "False").lower() == "true"
@@ -287,6 +306,7 @@ class Config:
         ("LLM_TIMEOUT", int),
         ("LLM_CACHE_TTL", int),
         ("SPIDER_TIMEOUT", int),
+        ("SPIDER_MAX_RETRIES", int),
         ("SPIDER_DELAY", float),
         ("SPIDER_SERVICE_TIMEOUT", int),
         ("NLP_SERVICE_TIMEOUT", int),
@@ -306,8 +326,11 @@ class Config:
             if raw is None or not str(raw).strip():
                 continue
             try:
-                parser(str(raw).strip())
+                parsed_value = parser(str(raw).strip())
             except (TypeError, ValueError):
+                errors.append(f"{name} 不是有效数字: {raw!r}（已回退默认值）")
+                continue
+            if isinstance(parsed_value, float) and not math.isfinite(parsed_value):
                 errors.append(f"{name} 不是有效数字: {raw!r}（已回退默认值）")
         key_errors = []
         for name in ("SECRET_KEY", "JWT_SECRET_KEY"):

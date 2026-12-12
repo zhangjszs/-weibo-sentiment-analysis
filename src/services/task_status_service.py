@@ -36,6 +36,28 @@ def _is_not_found_error(exc: Exception) -> bool:
     return bool(response is not None and response.status_code == 404)
 
 
+def _safe_progress_int(value) -> int:
+    """任务进度计数安全 coercion：bool/None/非数值串一律 0，永不抛错。"""
+    if isinstance(value, bool) or value is None:
+        return 0
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        try:
+            return int(float(value))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+
+def _clamped_progress(current, total) -> int:
+    """∀ current/total：结果 ∈ [0, 100]；total<=0 或非法计数 → 0（#7806eb8 后续）。"""
+    current_int = _safe_progress_int(current)
+    total_int = _safe_progress_int(total)
+    if total_int <= 0:
+        return 0
+    return max(0, min(100, int(current_int / total_int * 100)))
+
+
 def _query_local_task(task_id: str) -> dict[str, Any]:
     try:
         result = AsyncResult(task_id, app=celery_app)
@@ -54,10 +76,9 @@ def _query_local_task(task_id: str) -> dict[str, Any]:
         payload["message"] = "任务等待中..."
     elif state == "PROGRESS":
         info = result.info or {}
-        current = int(info.get("current", 0) or 0)
-        total = int(info.get("total", 1) or 0)
-        # total=0 表示任务尚未开始处理，progress 应为 0 而非除零或超过 100%
-        payload["progress"] = int(current / total * 100) if total > 0 else 0
+        # total=0 表示任务尚未开始处理，progress 应为 0 而非除零；current>total
+        # （重复计数）或负数时钳制到 [0, 100]，非法计数按 0（7806eb8 后续）
+        payload["progress"] = _clamped_progress(info.get("current", 0), info.get("total", 0))
         payload["message"] = str(info.get("status", ""))
     elif state == "SUCCESS":
         payload["progress"] = 100

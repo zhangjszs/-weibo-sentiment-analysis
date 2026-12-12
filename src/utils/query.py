@@ -32,8 +32,8 @@ def _build_named_params(sql: str, params: list) -> tuple[str, dict[str, Any]]:
         - 字面量外的 `%%` 视为转义的百分号，原样保留、不计数
         - 字面量外的 `%s` 数量必须与参数列表长度一致，否则抛 ValueError
     """
-    if not params:
-        return sql, {}
+    # 不对空 params 早退：裸 %s 数量不一致必须在此统一抛 ValueError，
+    # 早退会让 %s 原样漏到 SQLAlchemy text() 层报错、错误形态漂移（#10 后续）
 
     out: list[str] = []
     named_params: dict[str, Any] = {}

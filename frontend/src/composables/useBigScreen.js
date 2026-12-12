@@ -11,7 +11,14 @@ export function resolveVisualMapMax(regionData) {
   if (!regionData || regionData.length === 0) {
     return 1000
   }
-  return Math.max(...regionData.map((d) => d.value), 1)
+  // #52 后续属性测试：单个 NaN 会污染 Math.max 整体为 NaN、Infinity 则原样透传，
+  // 两者都会让 echarts visualMap 渐变再次求色失败。只取有限值参与比较，
+  // 无有限值时与空数据同口径回落 1000。
+  const finiteValues = regionData.map((d) => d?.value).filter((v) => Number.isFinite(v))
+  if (finiteValues.length === 0) {
+    return 1000
+  }
+  return Math.max(...finiteValues, 1)
 }
 
 // 面板中文名（#62）：失败提示按面板归属，便于用户定位是哪一块没数据

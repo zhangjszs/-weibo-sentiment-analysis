@@ -19,7 +19,7 @@ from utils import getEchartsData, getHomeData, getTableData
 from utils.api_response import error, ok
 from utils.authz import is_admin_user
 from utils.cache import memory_cache
-from utils.data_provenance import provenance_response, real_meta
+from utils.data_provenance import derive_time_range, provenance_response, real_meta
 
 logger = logging.getLogger(__name__)
 
@@ -56,11 +56,33 @@ PROVINCE_MAP = {
 
 
 def success_response(data, msg="success"):
-    """统一成功响应格式，自动附加 provenance meta。"""
-    try:
-        meta = real_meta(topic="data_api", data_count=len(data) if isinstance(data, (list, dict)) else 0)
-    except Exception:
-        return ok(data, msg=msg), 200
+    """统一成功响应格式，自动附加 provenance meta。
+
+    data_count > 0 时必须带 time_range（provenance 契约）：从数据条目推导
+    时间窗，推导不出则退化当前时刻窗。此前未传 time_range 导致 real_meta
+    抛错后被 except 吞掉、所有非空响应丢 meta（56c75b3 标题所称「全部
+    分析端点」的漏网）。
+    """
+    data_count = len(data) if isinstance(data, (list, dict)) else 0
+    if data_count > 0:
+        items = data if isinstance(data, list) else list(data.values())
+        time_range = derive_time_range(
+            items,
+            "created_at",
+            "create_time",
+            "date",
+            "time",
+            "publish_time",
+            "updated_at",
+        )
+    else:
+        time_range = None
+    meta = real_meta(topic="data_api", data_count=data_count, time_range=time_range)
+    if isinstance(data, dict):
+        # dict 载荷保持扁平契约（前端按 res.data.<field> 读取，与 analysis_pipeline
+        # 的 meta 合并方式一致），仅注入 meta 字段；非 dict 载荷无处挂载则走
+        # provenance_response 的 {data, meta} 嵌套形态。
+        return ok({**data, "meta": meta.to_dict()}, msg=msg)
     return provenance_response(data, meta, msg=msg)
 
 

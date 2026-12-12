@@ -18,6 +18,9 @@ export function formatNumber(
   options: FormatNumberOptions = {}
 ): string {
   if (num === null || num === undefined) return '-'
+  // NaN/Infinity 不是可展示的数字：此前 NaN 落 toLocaleString 输出 "NaN"、
+  // Infinity 输出 "Infinity亿"，与空值同口径回退占位符（#74/#86 后续属性测试）
+  if (!Number.isFinite(num)) return '-'
 
   // D-2（#74）：compact 'wk' 复刻 platform.vue 旧本地口径（w/k 缩写），
   // 调用方显式 opt-in，默认 亿/万/k 口径不变。
@@ -61,7 +64,10 @@ export function formatDateTime(value?: DateInput | null): string {
 export function formatLocalDate(value?: DateInput | null): string | DateInput {
   if (!value) return '-'
   try {
-    return new Date(value).toLocaleDateString('zh-CN')
+    const date = new Date(value)
+    // 与 formatDateTime 同口径：非法日期不输出字面 "Invalid Date"（#74 后续）
+    if (Number.isNaN(date.getTime())) return '-'
+    return date.toLocaleDateString('zh-CN')
   } catch {
     return value
   }
@@ -69,6 +75,7 @@ export function formatLocalDate(value?: DateInput | null): string | DateInput {
 
 export function formatLocalMonthDay(value?: DateInput | null): string {
   if (!value) return ''
+  if (Number.isNaN(new Date(value).getTime())) return ''
   return new Date(value).toLocaleDateString('zh-CN', {
     month: 'short',
     day: 'numeric',
@@ -79,8 +86,11 @@ export function formatLocalMonthDay(value?: DateInput | null): string {
 
 // D-2 后续（#86）：秒→ms/s 口径单源（收敛 useTasks/TaskProgress 旧本地实现）。
 export function formatDuration(seconds?: number | string | null): string {
-  if (seconds == null || Number.isNaN(Number(seconds))) return '-'
+  if (seconds == null) return '-'
   const value = Number(seconds)
+  // 负数不是合法时长：此前负数走 ms 分支，极端负数 ×1000 还会溢出成
+  // "-Infinity ms"（#86 后续属性测试发现），与不可用值同口径回退 '-'。
+  if (!Number.isFinite(value) || value < 0) return '-'
   if (value < 1) return `${Math.round(value * 1000)} ms`
   return `${value.toFixed(3)} s`
 }
@@ -94,7 +104,9 @@ export function formatDuration(seconds?: number | string | null): string {
  */
 export function formatTime(timeStr?: string | null): string {
   if (!timeStr) return ''
-  return new Date(timeStr).toLocaleString()
+  const date = new Date(timeStr)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString()
 }
 
 /**
