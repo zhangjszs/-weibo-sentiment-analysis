@@ -14,7 +14,7 @@
 
 # BERT 情感分析（Phase 3，大包）
 transformers~=5.24
-torch>=2.2,<3.0
+torch>=2.15.0,<3.0
 onnxruntime>=1.17
 optimum[onnxruntime]>=1.17
 sentencepiece>=0.2
