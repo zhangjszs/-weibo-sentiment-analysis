@@ -18,7 +18,7 @@ ruff>=0.2.0             # 快速代码检查（已完全取代 flake8 / pylint�
 bandit[toml]>=1.7.7     # 安全漏洞检查
 
 # ===== 测试框架 =====
-pytest>=8.0.0           # 测试框架
+pytest>=9.2.0           # 测试框架
 pytest-cov>=7.1.0       # 测试覆盖率
 hypothesis>=6.100.0     # 属性与状态机测试
 PyYAML>=6.0.4            # Compose 配置回归测试
