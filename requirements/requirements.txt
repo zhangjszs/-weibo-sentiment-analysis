@@ -71,7 +71,7 @@ emoji>=2.0
 # 机器学习运行时：src/model/model_utils.py 与 trainModel.py 在模块级 import
 # sklearn，且 model_utils 会被 SklearnBackend 在运行时反序列化加载——属于运行时
 # 依赖而非仅训练依赖，故由基础层声明（此前只在 ml / ci 层，仅装基础层会 ImportError）
-scikit-learn~=1.6.1
+scikit-learn~=1.9.1
 
 # 说明：重型 ML 依赖（torch / transformers / onnxruntime / optimum 等）已拆至
 # requirements-ml.txt（#90 CI 依赖分层），本文件不再重复声明；
