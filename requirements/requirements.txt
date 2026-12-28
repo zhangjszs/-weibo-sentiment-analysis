@@ -57,7 +57,7 @@ cryptography>=40.0
 # Flask 扩展
 flask-compress>=1.26
 flask-wtf>=1.1.0
-brotli>=1.0             # Brotli 压缩算法支持
+brotli>=1.2.1             # Brotli 压缩算法支持
 
 # 报告生成
 reportlab>=3.6
